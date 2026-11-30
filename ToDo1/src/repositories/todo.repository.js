@@ -14,15 +14,22 @@
  *   service can map that outcome to a not-found error.
  * - Apply only the fields an implementation supports; ignore or reject
  *   anything else so that a caller cannot write an unknown field.
- * - Report failures by rejecting with an error. The service lets those
- *   rejections propagate so that unexpected failures surface as server
+ * - Report unexpected failures by rejecting with an error. The service lets
+ *   those rejections propagate so that unexpected failures surface as server
  *   errors instead of being mistaken for client mistakes.
+ *
+ * Deliberate exception: an implementation that writes through to an optional
+ * store may treat a persistence-write failure as non-fatal, keeping the
+ * in-memory change in place and reporting the problem through its logger.
+ * That deviation must be documented and tested by the implementation; the
+ * storage-backed repository does exactly this.
  */
 
 /**
  * @typedef {object} TodoRecord
  * @property {string} id Opaque identifier of the item.
  * @property {string} title Validated, whitespace-trimmed title of the item.
+ * @property {boolean} completed Whether the item is marked as completed.
  */
 
 /**
@@ -31,7 +38,9 @@
  *   Store a new item and return the stored record.
  * @property {() => Promise<TodoRecord[]>} findAll
  *   Return every stored item in creation order.
- * @property {(id: string, changes: { title?: string }) => Promise<TodoRecord | null>} update
+ * @property {(id: string) => Promise<TodoRecord | null>} findById
+ *   Return one stored item, or `null` when no item has that identifier.
+ * @property {(id: string, changes: { title?: string, completed?: boolean }) => Promise<TodoRecord | null>} update
  *   Apply the given changes to one item and return the updated record, or
  *   `null` when no item has that identifier.
  * @property {(id: string) => Promise<TodoRecord | null>} remove
@@ -43,7 +52,7 @@
  * The methods every repository implementation must provide.
  * @type {string[]}
  */
-const REQUIRED_METHODS = ['create', 'findAll', 'update', 'remove'];
+const REQUIRED_METHODS = ['create', 'findAll', 'findById', 'update', 'remove'];
 
 /**
  * Determine whether a value satisfies the repository contract.

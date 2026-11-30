@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-13
 
-**Last updated**: 2026-11-22
+**Last updated**: 2026-11-28
 
 **Feature**: [spec.md](../spec.md)
 
@@ -33,16 +33,17 @@
 - [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] Only the acknowledged Web Storage and UUID v4 details appear in the specification (see Notes)
 
-## Implementation Alignment (2026-11-22)
+## Implementation Alignment (2026-11-28)
 
 - [x] Documented endpoints and status codes match `ToDo1/src/api/todo.routes.js` and the OpenAPI contract.
 - [x] Documented title validation matches `ToDo1/src/utils/validation.js` and `ToDo1/src/models/todo-item.js`.
 - [x] Documented id behavior (opaque, not UUID-validated, 404 when unknown) matches `ToDo1/src/services/todo.service.js`.
-- [x] Documented persistence and failure behavior matches `ToDo1/src/storage/local-storage.js` and `TodoService.load()` / `persist()`.
+- [x] Documented persistence and failure behavior matches `ToDo1/src/storage/local-storage.js` and the `load()` / `persist()` methods of `ToDo1/src/repositories/local-storage-todo-repository.js`.
+- [x] Documented partial-update and unknown-field rules match `TodoService.update()` and `ToDo1/src/utils/validation.js`.
 - [x] The auxiliary browser demo is described as separate from the API contract.
-- [x] No references remain to nonexistent files or scripts (`research.md`, `docs/`, generated `logs/`, `npm run build`).
+- [x] No references remain to nonexistent files or scripts (`research.md`, `docs/`, generated `logs/`, `npm run build`, the removed `tests/unit/local-storage.test.js` and `tests/unit/todo-service-persistence.test.js`).
 - [x] No unsupported claims for file logging, health checks, performance monitoring, sanitization, or a build step.
-- [x] Verification commands pass: `npm test` (50 pass), `npm run lint`, `npm run format:check`.
+- [x] Verification commands pass: `npm test` (112 pass), `npm run lint`, `npm run format:check`.
 
 ## Notes
 

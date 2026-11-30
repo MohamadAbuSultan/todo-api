@@ -1,13 +1,14 @@
 'use strict';
 
 const { LocalStorageStore } = require('../storage/local-storage');
+const { validateCompleted } = require('../utils/validation');
 
 /**
  * Fields an update may write. Mirrors the column whitelist a SQL-backed
  * repository has to apply.
  * @type {string[]}
  */
-const MUTABLE_FIELDS = ['title'];
+const MUTABLE_FIELDS = ['title', 'completed'];
 
 /**
  * Repository implementation backed by Node.js Web Storage.
@@ -19,7 +20,9 @@ const MUTABLE_FIELDS = ['title'];
  * only keeps the items in memory.
  *
  * Storage failures are never fatal: a failed write leaves the in-memory
- * change in place and the request that caused it succeeds.
+ * change in place and the request that caused it succeeds. This is the
+ * documented deviation from the repository contract, which otherwise expects
+ * an implementation to report failures by rejecting.
  */
 class LocalStorageTodoRepository {
   /**
@@ -31,14 +34,17 @@ class LocalStorageTodoRepository {
   constructor({ store = new LocalStorageStore(), logger = console } = {}) {
     this.store = store;
     this.logger = logger;
-    /** @type {Array<{ id: string, title: string }>} */
+    /** @type {Array<{ id: string, title: string, completed: boolean }>} */
     this.records = this.load();
   }
 
   /**
    * Load the stored items and keep the valid ones.
    * Invalid stored entries are skipped rather than preventing startup.
-   * @returns {Array<{ id: string, title: string }>}
+   * A stored entry without a `completed` field keeps working and is treated
+   * as not completed; an entry whose `completed` is present but not a boolean
+   * is skipped like any other invalid entry.
+   * @returns {Array<{ id: string, title: string, completed: boolean }>}
    */
   load() {
     const storedItems = this.store.load();
@@ -58,7 +64,13 @@ class LocalStorageTodoRepository {
           throw new Error('Stored item title must be a non-empty string');
         }
 
-        records.push({ id: storedItem.id, title: storedItem.title.trim() });
+        const completed = storedItem.completed === undefined ? false : storedItem.completed;
+
+        if (typeof completed !== 'boolean') {
+          throw new Error('Stored item completed must be a boolean');
+        }
+
+        records.push({ id: storedItem.id, title: storedItem.title.trim(), completed });
       } catch (error) {
         this.warn(`Skipping invalid stored todo: ${error.message}`);
       }
@@ -79,11 +91,15 @@ class LocalStorageTodoRepository {
 
   /**
    * Store a new item and return a copy of the stored record.
-   * @param {{ id: string, title: string }} todo
-   * @returns {Promise<{ id: string, title: string }>}
+   * `completed` defaults to `false` when it is omitted and is rejected when
+   * it is supplied and is not a boolean.
+   * @param {{ id: string, title: string, completed?: boolean }} todo
+   * @returns {Promise<{ id: string, title: string, completed: boolean }>}
+   * @throws {Error & { statusCode: number }} when the completion state is not a boolean
    */
   async create(todo) {
-    const record = { id: todo.id, title: todo.title };
+    const completed = todo.completed === undefined ? false : validateCompleted(todo.completed);
+    const record = { id: todo.id, title: todo.title, completed };
 
     this.records.push(record);
     this.persist();
@@ -93,17 +109,28 @@ class LocalStorageTodoRepository {
 
   /**
    * Return every stored item in creation order.
-   * @returns {Promise<Array<{ id: string, title: string }>>}
+   * @returns {Promise<Array<{ id: string, title: string, completed: boolean }>>}
    */
   async findAll() {
     return this.records.map((record) => ({ ...record }));
   }
 
   /**
+   * Return one stored item, or `null` when no item has that identifier.
+   * @param {string} id
+   * @returns {Promise<{ id: string, title: string, completed: boolean } | null>}
+   */
+  async findById(id) {
+    const record = this.records.find((storedRecord) => storedRecord.id === id);
+
+    return record ? { ...record } : null;
+  }
+
+  /**
    * Apply the given changes to one item.
    * @param {string} id
-   * @param {object} changes
-   * @returns {Promise<{ id: string, title: string } | null>}
+   * @param {{ title?: string, completed?: boolean }} changes
+   * @returns {Promise<{ id: string, title: string, completed: boolean } | null>}
    */
   async update(id, changes) {
     const index = this.records.findIndex((record) => record.id === id);
@@ -129,7 +156,7 @@ class LocalStorageTodoRepository {
   /**
    * Delete one item and return a copy of the removed record.
    * @param {string} id
-   * @returns {Promise<{ id: string, title: string } | null>}
+   * @returns {Promise<{ id: string, title: string, completed: boolean } | null>}
    */
   async remove(id) {
     const index = this.records.findIndex((record) => record.id === id);

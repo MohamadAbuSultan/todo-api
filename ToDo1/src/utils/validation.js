@@ -35,4 +35,39 @@ function validateTitle(title) {
   return trimmedTitle;
 }
 
-module.exports = { validateTitle, validationError };
+/**
+ * Validate a completion state.
+ * @param {unknown} completed
+ * @returns {boolean} the validated completion state
+ * @throws {Error & { statusCode: number }} when the value is not a boolean
+ */
+function validateCompleted(completed) {
+  if (typeof completed !== 'boolean') {
+    throw validationError('Completed must be a boolean');
+  }
+
+  return completed;
+}
+
+/**
+ * Reject any field the operation does not accept.
+ * Unknown fields are a client mistake, so they are reported instead of being
+ * silently ignored.
+ * @param {object} body the request body to inspect
+ * @param {string[]} allowed the field names the operation accepts
+ * @throws {Error & { statusCode: number }} when the body carries an unknown field
+ */
+function rejectUnknownFields(body, allowed) {
+  for (const field of Object.keys(body)) {
+    if (!allowed.includes(field)) {
+      throw validationError(`Unknown field: ${field}`);
+    }
+  }
+}
+
+module.exports = {
+  validateTitle,
+  validateCompleted,
+  rejectUnknownFields,
+  validationError,
+};

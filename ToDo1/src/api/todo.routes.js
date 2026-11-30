@@ -1,6 +1,13 @@
 'use strict';
 
 const express = require('express');
+const { rejectUnknownFields } = require('../utils/validation');
+
+/**
+ * Fields a create request may carry. Every other field is rejected.
+ * @type {string[]}
+ */
+const ALLOWED_CREATE_FIELDS = ['title'];
 
 /**
  * Build the router for the /todos endpoints.
@@ -38,6 +45,8 @@ function createTodoRouter({ service, logger = console } = {}) {
       if (body === null) {
         return;
       }
+
+      rejectUnknownFields(body, ALLOWED_CREATE_FIELDS);
 
       const todo = await service.create(body.title);
 
