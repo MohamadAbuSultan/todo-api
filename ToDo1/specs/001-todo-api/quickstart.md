@@ -33,11 +33,11 @@ Create a to-do item.
 **Success (201)**:
 
 ```json
-{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries" }
+{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries", "completed": false }
 ```
 
-The title is trimmed. Identifiers are generated as UUID v4 values but are not validated as UUIDs on
-input; duplicate titles create distinct items.
+The title is trimmed and the item starts out not completed. Identifiers are generated as UUID v4
+values but are not validated as UUIDs on input; duplicate titles create distinct items.
 
 **Client errors (400)** — all use `{ "error": "message" }`:
 
@@ -46,6 +46,7 @@ input; duplicate titles create distinct items.
 | Missing title | `Title is required` |
 | Empty or whitespace-only title | `Title cannot be empty` |
 | Title is not text | `Title must be a string` |
+| A field other than `title` | `Unknown field: completed` |
 | JSON array used as the body | `Request body must be a JSON object` |
 | Malformed JSON or JSON primitive (string/number/boolean/null) | `Invalid JSON body` |
 
@@ -57,8 +58,8 @@ List all items in creation order.
 
 ```json
 [
-  { "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries" },
-  { "id": "550e8400-e29b-41d4-a716-446655440001", "title": "Walk the dog" }
+  { "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries", "completed": false },
+  { "id": "550e8400-e29b-41d4-a716-446655440001", "title": "Walk the dog", "completed": true }
 ]
 ```
 
@@ -66,24 +67,37 @@ Empty collection: `[]` with status 200.
 
 ### PATCH /todos/{id}
 
-Replace an item's title. The `title` field is required; there are no partial updates and no other
-fields. The id is preserved and the trimmed title is stored.
+Update an item's title, its completion state, or both. The `title` and the `completed` fields are
+both optional, but at least one of them must be supplied. Either one may be updated on its own and
+both may be updated together. A supplied `title` is validated and trimmed; a supplied `completed`
+value must be a boolean. No other field is accepted. The id is preserved.
 
-**Request body**: `{ "title": "Buy groceries and cook dinner" }`
+**Request body**: `{ "title": "Buy groceries and cook dinner", "completed": true }`
 
 **Success (200)**: the updated item, e.g.
-`{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries and cook dinner" }`.
+`{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries and cook dinner", "completed": true }`.
 
-**Errors**: `400` for a missing/blank/non-text title or an invalid body (same messages as POST);
-`404` with `{ "error": "Todo not found" }` for an unknown id. Title validation runs before the id
-lookup, so an invalid title with an unknown id returns 400.
+**Errors** — all use `{ "error": "message" }`:
+
+| Cause | Message |
+| --- | --- |
+| Neither `title` nor `completed` supplied | `At least one of 'title' or 'completed' is required` |
+| A field other than `title` or `completed` | `Unknown field: priority` |
+| Empty or whitespace-only title | `Title cannot be empty` |
+| Title is not text | `Title must be a string` |
+| `completed` is not a boolean | `Completed must be a boolean` |
+| JSON array used as the body | `Request body must be a JSON object` |
+| Malformed JSON or JSON primitive | `Invalid JSON body` |
+
+`404` with `{ "error": "Todo not found" }` is returned for an unknown id. The change is validated
+before the id lookup, so an invalid field with an unknown id returns 400.
 
 ### DELETE /todos/{id}
 
 Delete an item. No request body is used.
 
 **Success (200)**: the deleted item, e.g.
-`{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries" }`.
+`{ "id": "550e8400-e29b-41d4-a716-446655440000", "title": "Buy groceries", "completed": false }`.
 
 **Error**: `404` with `{ "error": "Todo not found" }` for an unknown id.
 
@@ -119,12 +133,13 @@ in-memory change still applies.
 2. **Create with a missing title** — POST `{}` or no body → 400 `Title is required`; nothing stored.
 3. **Create with a blank title** — POST `{"title":"   "}` → 400 `Title cannot be empty`; nothing stored.
 4. **Create with a non-text title** — POST `{"title":123}` → 400 `Title must be a string`.
-5. **List items** — create two items; GET returns both in creation order with id/title. Empty GET → `[]`.
+5. **List items** — create two items; GET returns both in creation order with id/title/completed. Empty GET → `[]`.
 6. **Malformed / non-object bodies** — POST malformed JSON → 400 `Invalid JSON body`; POST `[]` → 400 `Request body must be a JSON object`; service stays available.
-7. **Update** — PATCH an existing id with `{"title":"  New  "}` → 200 with trimmed title and same id; list reflects it. PATCH `{}` → 400; PATCH unknown id → 404.
-8. **Delete** — DELETE an existing id → 200 with the deleted item; list no longer contains it. DELETE unknown id → 404.
-9. **Unsupported methods** — PUT `/todos` → 404 `{ "error": "Not found" }`.
-10. **Optional persistence** — start with both flags, POST an item, restart with the same file, GET returns it; start without the flags and restart yields `[]`.
+7. **Update** — PATCH an existing id with `{"title":"  New  "}` → 200 with trimmed title and same id; list reflects it. PATCH `{"completed":true}` → 200 with the completion state replaced and the title kept. PATCH `{}` → 400 `At least one of 'title' or 'completed' is required`; PATCH `{"priority":"high"}` → 400 `Unknown field: priority`; PATCH unknown id → 404.
+8. **Completion state** — PATCH an existing id with `{"title":"  New  ","completed":true}` → 200 with `completed: true`; GET reflects it. PATCH with `"completed":"yes"` → 400 `Completed must be a boolean`.
+9. **Delete** — DELETE an existing id → 200 with the deleted item; list no longer contains it. DELETE unknown id → 404.
+10. **Unsupported methods** — PUT `/todos` → 404 `{ "error": "Not found" }`.
+11. **Optional persistence** — start with both flags, POST an item, restart with the same file, GET returns it; start without the flags and restart yields `[]`.
 
 ## Validation Commands
 
@@ -139,8 +154,12 @@ npm run format:check
 npm test -- tests/contract/todo.test.js
 npm test -- tests/integration/todo.test.js
 npm test -- tests/integration/todo-update-delete.test.js
-npm test -- tests/unit/local-storage.test.js
-npm test -- tests/unit/todo-service-persistence.test.js
+npm test -- tests/unit/local-storage-todo-repository.test.js
+npm test -- tests/unit/in-memory-todo-repository.test.js
+npm test -- tests/unit/repository-contract.test.js
+npm test -- tests/unit/todo-service-repository.test.js
+npm test -- tests/unit/todo-service.test.js
+npm test -- tests/unit/validation.test.js
 ```
 
 Quick curl checks:
@@ -163,6 +182,8 @@ See `specs/001-todo-api/contracts/todo-api.json` for the OpenAPI 3.0 definition.
 
 ## Verification Record
 
+### Record of 2026-11-22
+
 - **Date**: 2026-11-22
 - **Environment**: Node.js v24.21.0, npm 11.19.0, Linux.
 - **Commands and results**:
@@ -172,3 +193,15 @@ See `specs/001-todo-api/contracts/todo-api.json` for the OpenAPI 3.0 definition.
   - Manual two-process check with `--experimental-webstorage --localstorage-file=<temp path>` —
     an item created before restart was returned by GET after restart; without the flags, data was
     empty after restart.
+
+### Record of 2026-11-28
+
+- **Date**: 2026-11-28
+- **Environment**: Node.js v24.21.0, npm 11.19.0, Linux.
+- **Scope**: Contract corrections — partial `PATCH` updates, rejection of unknown request fields, and
+  the matching documentation and test coverage.
+- **Commands and results**:
+  - `npm test` — 112 tests, 112 pass, 0 fail.
+  - `npm run lint` — exit 0, no findings.
+  - `npm run format:check` — exit 0, all matched files formatted.
+  - `git diff --check` — exit 0, no whitespace errors.

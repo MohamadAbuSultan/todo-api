@@ -47,13 +47,17 @@ npm run format:check
 | Method | Path | Success | Error cases |
 | --- | --- | --- | --- |
 | GET | `/todos` | 200 — array in creation order (`[]` when empty) | — |
-| POST | `/todos` | 201 — created `{ "id", "title" }` | 400 for missing, blank, or non-text title; malformed JSON; JSON primitive; non-object body |
-| PATCH | `/todos/{id}` | 200 — updated `{ "id", "title" }` (title is required, id preserved) | 400 for invalid title or body; 404 for unknown id |
-| DELETE | `/todos/{id}` | 200 — the deleted `{ "id", "title" }`; no request body | 404 for unknown id |
+| POST | `/todos` | 201 — created `{ "id", "title", "completed" }` (`completed` is `false`) | 400 for missing, blank, or non-text title; a field other than `title`; malformed JSON; JSON primitive; non-object body |
+| PATCH | `/todos/{id}` | 200 — updated `{ "id", "title", "completed" }` (id preserved) | 400 for an invalid title, a non-boolean `completed`, a field other than `title`/`completed`, or a body with neither field; 404 for unknown id |
+| DELETE | `/todos/{id}` | 200 — the deleted `{ "id", "title", "completed" }`; no request body | 404 for unknown id |
 
 Errors use `{ "error": "message" }`. Methods without a route (for example `PUT /todos`) return 404
 with `{ "error": "Not found" }`, not 405. Identifiers are opaque strings (UUID v4 by default) and
-are not UUID-validated on input; an unknown id returns 404.
+are not UUID-validated on input; an unknown id returns 404. Every item carries a `completed`
+boolean that is `false` when the item is created. `PATCH` accepts `title` and/or `completed` — at
+least one of them is required — and updates only the fields it is given; the stored value is kept
+for any field it omits. A request carrying any other field is rejected with
+`{ "error": "Unknown field: <name>" }`.
 
 ### Persistence caveat
 

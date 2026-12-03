@@ -8,7 +8,7 @@
   - **Description**: Opaque identifier assigned at creation time; immutable for the lifetime of the item.
   - **Generation**: UUID v4 by default (example: `550e8400-e29b-41d4-a716-446655440000`). A custom generator may be supplied programmatically.
   - **Validation**: Not validated as a UUID on input. Path identifiers are matched as arbitrary strings; a stored item must have a non-empty string id, and unknown ids produce a 404 response.
-  - **Constraints**: Cannot be changed by the update operation; uniqueness relies on the identifier generator, which the service does not re-check.
+  - **Constraints**: Cannot be changed by the update operation; uniqueness is enforced by the database, which stores the identifier as its unique (primary) key.
 
 - **title**: `string`
   - **Description**: Text describing the to-do item.
@@ -18,40 +18,44 @@
     - Surrounding whitespace is trimmed; a result that is empty is rejected with 400.
     - Can contain any valid text characters.
   - **Constraints**: Maximum length is not specified; no explicit cap is imposed.
-  - **Note**: The update operation requires the title. It is a full title replacement, not a partial update.
+  - **Note**: For the update operation the title is optional: it may be replaced on its own, and it
+    is kept as it is when the request supplies only the completion state. A body that carries
+    neither the title nor the completion state is rejected with 400.
+
+- **completed**: `boolean`
+  - **Description**: Whether the to-do item is marked as done.
+  - **Validation**: Must be a boolean. The update operation rejects any other value with a client-error status.
+  - **Constraints**: Defaults to `false` when the item is created. The update operation keeps the stored value when the field is absent.
 
 ### Entity Characteristics
 
-- **Storage**: JavaScript array held in `TodoService` (`ToDo1/src/services/todo.service.js`) for the lifetime of the process.
-- **Optional persistence**: `LocalStorageStore` (`ToDo1/src/storage/local-storage.js`) reads and writes a JSON array under the `todos` key through a runtime-provided Web Storage object. It is used only when that runtime capability is available; the application itself provides no database or file-storage system.
-- **Load behavior**: Invalid stored entries (non-objects, missing or empty ids, invalid titles) are skipped with a warning. Unavailable storage, invalid JSON, or JSON that is not an array yields an empty list with a warning.
-- **Write behavior**: Serialization or write failures return `false` and emit a warning; the in-memory collection is still mutated and the API request still succeeds.
-- **Lifetime**: Lost on restart by default. Restored on restart only when optional runtime Web Storage persistence is enabled and configured.
+- **Storage**: PostgreSQL is the authoritative persistent data store. The stored collection lives in a repository implementation (`ToDo1/src/repositories/`). The service owns no copy of the collection; every read and write goes through the injected repository, which is backed by PostgreSQL. An in-memory repository exists only to back the automated test suites and is never used as a production fallback.
+- **Failure behavior**: Reads and writes go to PostgreSQL. If the database is unavailable or a query fails, the affected request returns a server-error status and the service does NOT silently switch to in-memory, Web Storage, or any other storage mechanism.
+- **Lifetime**: Persisted in PostgreSQL; data survives application restarts.
 - **Relationships**: No relationships between items; each item is independent.
-- **State management**: Items are stored as-is; the API entity has no completion flag. Any `completed` field belongs to the auxiliary browser demo's own localStorage data, not to this entity.
+- **State management**: Items are stored as-is, including their completion state. The auxiliary browser demo keeps its own separate `completed` flag in the browser's localStorage; that flag is unrelated to this entity.
 
 ### Validation Rules from Requirements
 
-Based on FR-002, FR-008 and FR-011:
+Based on FR-002, FR-008, FR-011, FR-016, FR-017 and FR-018:
 
-- Title must be provided in the request body for create and update.
+- Title must be provided in the request body for create. For update it is optional, but the body must carry at least one of the title and the completion state.
 - Request bodies must be JSON objects; malformed JSON and non-object bodies are rejected with 400. Arrays reach the object check (`Request body must be a JSON object`); JSON primitives are rejected by the parser (`Invalid JSON body`).
 - Title must pass whitespace trimming; empty results are rejected with 400.
 - Non-text titles are rejected with 400.
+- A completion state that is not a boolean is rejected with 400.
+- A body carrying a field other than the ones the operation accepts is rejected with 400 and names the unknown field.
 - Update and delete with an unknown id are rejected with 404.
 
 ### Technical Notes
 
-- UUID v4 generation makes collisions unlikely; the service does not scan for duplicate ids.
-- Identifier lookup is a linear `findIndex` (O(n)); no indexing is used.
-- Memory usage grows linearly with the number of stored items.
-- Neither the default in-memory storage nor the optional Web Storage adapter requires schema or
-  migration management.
+- Identifiers are generated as UUID v4 by default; the database enforces identifier uniqueness, so the service does not scan for duplicate ids.
 
 ## Summary
 
-The To-Do Item entity is a simple data structure with two fields: an opaque identifier (UUID v4 by
-default) and a validated title. It supports create, list, update, and delete through the API endpoints
-defined in the feature specification. Validation and persistence behavior live in the service and
-storage layers (`ToDo1/src/services/todo.service.js`, `ToDo1/src/utils/validation.js`,
-`ToDo1/src/storage/local-storage.js`), keeping the data model lightweight and focused on structure.
+The To-Do Item entity is a simple data structure with three fields: an opaque identifier (UUID v4 by
+default), a validated title, and a completion state that is a boolean and defaults to not completed.
+It supports create, list, update, and delete through the API endpoints defined in the feature
+specification. Validation and persistence behavior live in the service and repository layers
+(`ToDo1/src/services/todo.service.js`, `ToDo1/src/utils/validation.js`,
+`ToDo1/src/repositories/`), keeping the data model lightweight and focused on structure.

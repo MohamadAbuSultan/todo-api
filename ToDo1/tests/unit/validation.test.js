@@ -2,7 +2,11 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validateTitle } = require('../../src/utils/validation');
+const {
+  validateTitle,
+  validateCompleted,
+  rejectUnknownFields,
+} = require('../../src/utils/validation');
 
 test('accepts text and trims surrounding whitespace', () => {
   assert.equal(validateTitle('  Buy groceries  '), 'Buy groceries');
@@ -38,4 +42,37 @@ test('rejects non-text titles', () => {
       statusCode: 400,
     });
   }
+});
+
+test('accepts a boolean completion state', () => {
+  assert.equal(validateCompleted(true), true);
+  assert.equal(validateCompleted(false), false);
+});
+
+test('rejects a completion state that is not a boolean', () => {
+  for (const value of [undefined, null, 0, 1, 'true', 'false', '', {}, []]) {
+    assert.throws(() => validateCompleted(value), {
+      message: 'Completed must be a boolean',
+      statusCode: 400,
+    });
+  }
+});
+
+test('accepts a body whose fields are all allowed', () => {
+  assert.doesNotThrow(() => rejectUnknownFields({ title: 'Buy groceries' }, ['title']));
+  assert.doesNotThrow(() => rejectUnknownFields({}, ['title']));
+  assert.doesNotThrow(() =>
+    rejectUnknownFields({ title: 'Buy groceries', completed: true }, ['title', 'completed'])
+  );
+});
+
+test('rejects a body that carries an unknown field', () => {
+  assert.throws(() => rejectUnknownFields({ priority: 'high' }, ['title', 'completed']), {
+    message: 'Unknown field: priority',
+    statusCode: 400,
+  });
+  assert.throws(() => rejectUnknownFields({ title: 'Buy groceries', completed: true }, ['title']), {
+    message: 'Unknown field: completed',
+    statusCode: 400,
+  });
 });

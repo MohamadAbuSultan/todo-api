@@ -22,6 +22,7 @@ test('creates an item and retrieves it immediately', async (t) => {
   const created = await createResponse.json();
   assert.equal(typeof created.id, 'string');
   assert.equal(created.title, 'Complete project');
+  assert.equal(created.completed, false);
 
   const listResponse = await fetch(`${server.baseUrl}/todos`);
   assert.equal(listResponse.status, 200);
@@ -80,6 +81,28 @@ test('rejects blank and non-text titles without storing items', async (t) => {
   assert.deepEqual(await (await fetch(`${server.baseUrl}/todos`)).json(), []);
 });
 
+test('rejects a completion state on create without storing an item', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+
+  const response = await postTodo(server.baseUrl, { title: 'Not allowed', completed: true });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Unknown field: completed' });
+
+  assert.deepEqual(await (await fetch(`${server.baseUrl}/todos`)).json(), []);
+});
+
+test('rejects an unknown field on create without storing an item', async (t) => {
+  const server = await startTestServer();
+  t.after(() => server.close());
+
+  const response = await postTodo(server.baseUrl, { title: 'Not allowed', priority: 'high' });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Unknown field: priority' });
+
+  assert.deepEqual(await (await fetch(`${server.baseUrl}/todos`)).json(), []);
+});
+
 test('trims titles and stores duplicates as distinct items in creation order', async (t) => {
   const server = await startTestServer();
   t.after(() => server.close());
@@ -89,6 +112,8 @@ test('trims titles and stores duplicates as distinct items in creation order', a
 
   assert.equal(first.title, 'Same title');
   assert.notEqual(first.id, second.id);
+  assert.equal(first.completed, false);
+  assert.equal(second.completed, false);
 
   const todos = await (await fetch(`${server.baseUrl}/todos`)).json();
   assert.deepEqual(todos, [first, second]);
@@ -112,6 +137,7 @@ test('handles malformed JSON and remains available for later requests', async (t
   const todos = await (await fetch(`${server.baseUrl}/todos`)).json();
   assert.equal(todos.length, 1);
   assert.equal(todos[0].title, 'Still works');
+  assert.equal(todos[0].completed, false);
 });
 
 test('serves a browser todo list backed by localStorage from the root route', async (t) => {

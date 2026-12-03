@@ -34,11 +34,13 @@
                 "example": [
                   {
                     "id": "550e8400-e29b-41d4-a716-446655440000",
-                    "title": "Buy groceries"
+                    "title": "Buy groceries",
+                    "completed": false
                   },
                   {
                     "id": "550e8400-e29b-41d4-a716-446655440001",
-                    "title": "Walk the dog"
+                    "title": "Walk the dog",
+                    "completed": true
                   }
                 ]
               }
@@ -48,7 +50,7 @@
       },
       "post": {
         "summary": "Create a new to-do item",
-        "description": "Creates a new to-do item with the provided title and assigns a unique identifier",
+        "description": "Creates a new to-do item with the provided title and assigns a unique identifier. Only the title field is accepted; every other field is rejected with 400.",
         "operationId": "createTodo",
         "requestBody": {
           "required": true,
@@ -62,7 +64,8 @@
                     "description": "The title of the to-do item"
                   }
                 },
-                "required": ["title"]
+                "required": ["title"],
+                "additionalProperties": false
               }
             }
           }
@@ -77,7 +80,8 @@
                 },
                 "example": {
                   "id": "550e8400-e29b-41d4-a716-446655440000",
-                  "title": "Buy groceries"
+                  "title": "Buy groceries",
+                  "completed": false
                 }
               }
             }
@@ -98,6 +102,9 @@
                   },
                   "nonTextTitle": {
                     "value": { "error": "Title must be a string" }
+                  },
+                  "unknownField": {
+                    "value": { "error": "Unknown field: completed" }
                   },
                   "arrayBody": {
                     "value": { "error": "Request body must be a JSON object" }
@@ -125,8 +132,8 @@
         }
       ],
       "patch": {
-        "summary": "Replace the title of an existing to-do item",
-        "description": "The title field is required; PATCH does not support partial updates or other fields. The identifier is preserved and the updated item is returned.",
+        "summary": "Update the title and/or the completion state of an existing to-do item",
+        "description": "The title and the completed fields are both optional, but at least one of them must be supplied. Either field may be updated on its own and both may be updated together. A supplied title is validated and trimmed; a supplied completed value must be a boolean. No other field is accepted. The identifier is preserved and the updated item is returned.",
         "operationId": "updateTodo",
         "requestBody": {
           "required": true,
@@ -138,9 +145,14 @@
                   "title": {
                     "type": "string",
                     "description": "The replacement title"
+                  },
+                  "completed": {
+                    "type": "boolean",
+                    "description": "The replacement completion state; the stored state is kept when the field is absent"
                   }
                 },
-                "required": ["title"]
+                "minProperties": 1,
+                "additionalProperties": false
               }
             }
           }
@@ -155,19 +167,42 @@
                 },
                 "example": {
                   "id": "550e8400-e29b-41d4-a716-446655440000",
-                  "title": "Buy groceries and cook dinner"
+                  "title": "Buy groceries and cook dinner",
+                  "completed": true
                 }
               }
             }
           },
           "400": {
-            "description": "Bad request - malformed JSON or a JSON primitive, a JSON array that is not an object, or a validation error",
+            "description": "Bad request - malformed JSON or a JSON primitive, a JSON array that is not an object, an unknown field, or a validation error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "example": { "error": "Title is required" }
+                "examples": {
+                  "noFields": {
+                    "value": { "error": "At least one of 'title' or 'completed' is required" }
+                  },
+                  "nonBooleanCompleted": {
+                    "value": { "error": "Completed must be a boolean" }
+                  },
+                  "emptyTitle": {
+                    "value": { "error": "Title cannot be empty" }
+                  },
+                  "nonTextTitle": {
+                    "value": { "error": "Title must be a string" }
+                  },
+                  "unknownField": {
+                    "value": { "error": "Unknown field: priority" }
+                  },
+                  "arrayBody": {
+                    "value": { "error": "Request body must be a JSON object" }
+                  },
+                  "primitiveOrMalformedJson": {
+                    "value": { "error": "Invalid JSON body" }
+                  }
+                }
               }
             }
           },
@@ -198,7 +233,8 @@
                 },
                 "example": {
                   "id": "550e8400-e29b-41d4-a716-446655440000",
-                  "title": "Buy groceries"
+                  "title": "Buy groceries",
+                  "completed": false
                 }
               }
             }
@@ -230,9 +266,14 @@
           "title": {
             "type": "string",
             "description": "Trimmed title of the to-do item"
+          },
+          "completed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the to-do item is marked as completed; false when the item is created"
           }
         },
-        "required": ["id", "title"]
+        "required": ["id", "title", "completed"]
       },
       "Error": {
         "type": "object",

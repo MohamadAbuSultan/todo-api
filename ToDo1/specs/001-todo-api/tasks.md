@@ -46,10 +46,10 @@ is not in scope for these tasks.
   `ToDo1/src/models/todo-item.js` (`ToDo1/tests/unit/validation.test.js`).
 - [x] **T007**: Define the immutable `TodoItem` model in `ToDo1/src/models/todo-item.js`.
 - [x] **T008**: Implement the optional Web Storage adapter in `ToDo1/src/storage/local-storage.js`
-  with guarded reads and non-fatal write failures (`ToDo1/tests/unit/local-storage.test.js`).
+  with guarded reads and non-fatal write failures (`ToDo1/tests/unit/local-storage-todo-repository.test.js`).
 - [x] **T009**: Implement create/list/update/delete plus load/persist in
   `ToDo1/src/services/todo.service.js` (`ToDo1/tests/unit/todo-service.test.js`,
-  `ToDo1/tests/unit/todo-service-persistence.test.js`).
+  `ToDo1/tests/unit/todo-service-repository.test.js`).
 - [x] **T010**: Implement the HTTP routes in `ToDo1/src/api/todo.routes.js` and remove its trailing
   blank line so `format:check` passes; no behavior changed.
 
@@ -76,10 +76,10 @@ is not in scope for these tasks.
 
 ## Phase 5: US3 — Update a To-Do Item (P2)
 
-- [x] **T017 [US3]**: Integration tests for PATCH success, required title, and unknown-id 404 in
-  `ToDo1/tests/integration/todo-update-delete.test.js`.
+- [x] **T017 [US3]**: Integration tests for PATCH success, title and completion-state updates, and
+  unknown-id 404 in `ToDo1/tests/integration/todo-update-delete.test.js`.
 - [x] **T018 [US3]**: Unit test for `TodoService.update` persistence in
-  `ToDo1/tests/unit/todo-service-persistence.test.js`.
+  `ToDo1/tests/unit/todo-service-repository.test.js`.
 
 ---
 
@@ -88,16 +88,16 @@ is not in scope for these tasks.
 - [x] **T019 [US4]**: Integration tests for DELETE success (200 with deleted item) and unknown-id
   404 in `ToDo1/tests/integration/todo-update-delete.test.js`.
 - [x] **T020 [US4]**: Unit test for `TodoService.remove` persistence in
-  `ToDo1/tests/unit/todo-service-persistence.test.js`.
+  `ToDo1/tests/unit/todo-service-repository.test.js`.
 
 ---
 
 ## Phase 7: Optional persistence and failure behavior
 
 - [x] **T021**: Unit tests for `LocalStorageStore` (load, save, clear, missing store, quota and
-  serialization failures) in `ToDo1/tests/unit/local-storage.test.js`.
+  serialization failures) in `ToDo1/tests/unit/local-storage-todo-repository.test.js`.
 - [x] **T022**: Unit tests for service load/persist, invalid stored entries, custom key, and
-  non-fatal write failure in `ToDo1/tests/unit/todo-service-persistence.test.js`.
+  non-fatal write failure in `ToDo1/tests/unit/local-storage-todo-repository.test.js`.
 - [x] **T023**: Manual two-process verification of `node --experimental-webstorage
   --localstorage-file=<path> src/app.js` persistence across a restart; result recorded in
   `ToDo1/specs/001-todo-api/quickstart.md`.
@@ -143,7 +143,8 @@ is not in scope for these tasks.
 
 ## Phase 10: Final verification
 
-- [x] **T036**: Run `cd ToDo1 && npm test` — 50 tests, 50 pass, 0 fail.
+- [x] **T036**: Run `cd ToDo1 && npm test` — 50 tests, 50 pass, 0 fail (2026-11-22 run; see the
+  2026-11-28 record below for the current count).
 - [x] **T037**: Run `cd ToDo1 && npm run lint` — exit 0, no findings.
 - [x] **T038**: Run `cd ToDo1 && npm run format:check` — exit 0, all matched files formatted.
 - [x] **T039**: Run `git diff --check` — exit 0, no whitespace errors.
@@ -169,10 +170,22 @@ is not in scope for these tasks.
 | Spec Kit paths | `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks` | resolves `ToDo1/specs/001-todo-api` |
 | Contract JSON | `node -e "require('./specs/001-todo-api/contracts/todo-api.json')"` | parses successfully |
 
+### Verification record — 2026-11-28 (contract corrections)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Tests | `cd ToDo1 && npm test` | 112 tests, 112 pass, 0 fail |
+| Lint | `cd ToDo1 && npm run lint` | exit 0, no output |
+| Format | `cd ToDo1 && npm run format:check` | exit 0, all matched files formatted |
+| Whitespace | `git diff --check` | exit 0 |
+| Contract JSON | `node -e "require('./specs/001-todo-api/contracts/todo-api.json')"` | parses successfully |
+
 ## Notes
 
 - No unchecked tasks remain.
-- No runtime behavior was changed: the only source edit was a whitespace-only fix in
-  `ToDo1/src/api/todo.routes.js`.
-- No product features were added; the five added tests only observe existing behavior.
+- The 2026-11-22 ledger records a documentation-only change: the only source edit was a
+  whitespace-only fix in `ToDo1/src/api/todo.routes.js`.
+- No product features were added in that pass; the five added tests only observe existing behavior.
+- The 2026-11-28 contract corrections change `PATCH` behavior (partial updates) and reject unknown
+  request fields on `POST` and `PATCH`; they add no endpoint and touch no database.
 - No commit or push was performed.
