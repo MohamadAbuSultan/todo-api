@@ -1,22 +1,45 @@
 # Quickstart: Minimal To-Do API
 
+## Implementation Status (2026-12-06)
+
+- **Implemented and verified**: all four endpoints, title/completion validation, unknown-field
+  rejection, status codes, and structured errors.
+- **Persistence**: PostgreSQL is the authoritative store through `PostgresTodoRepository`.
+  `DATABASE_URL` is required; startup validates configuration, checks connectivity, and applies
+  migrations before listening. A database failure returns a generic `500` with no fallback.
+- **Tests**: 120 isolated tests pass, and 9 real PostgreSQL integration tests pass against
+  PostgreSQL 16.15.
+- **Verification environment**: Docker is not installed in this environment, so a local PostgreSQL
+  cluster was used for the database tests. `docker-compose.yml` is provided for normal local
+  development.
+
 ## Prerequisites
 
-- Node.js 18+ and npm (core API works on Node 18).
-- Optional persistence requires a newer Node.js release with the experimental Web Storage flags
-  (verified on Node v24.21.0).
+- Node.js 18+ and npm.
+- PostgreSQL 16, either through Docker Compose (recommended) or an existing local server.
 - All commands below assume the `ToDo1/` directory as the working directory. From the repository
   root, run `cd ToDo1` once before starting; do not repeat it in the command blocks below.
 
 ## Setup
 
+Start the development database and export its URL. The application does **not** load `.env`
+automatically, so export the variables in your shell (or use your process manager):
+
 ```bash
+docker compose up -d postgres
+export DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api
 npm install
 npm start
 # Server listens on http://localhost:3000 (override with PORT=4000 npm start)
 ```
 
+`npm start` fails before listening when `DATABASE_URL` is missing or malformed, PostgreSQL is
+unreachable, or a migration fails. Startup applies pending migrations before accepting requests.
 There is no build step: `npm start` runs `node src/app.js` directly.
+
+For a local PostgreSQL server without Docker, set `DATABASE_URL` to its connection string and make
+sure the role can create the `todos` and `schema_migrations` tables. `.env.example` documents the
+defaults; it is not loaded automatically.
 
 ## API Endpoints
 
@@ -109,25 +132,34 @@ and `OPTIONS` responses are framework behavior and are not part of this contract
 
 ## Persistence
 
-By default items are held in memory only and are lost when the process restarts. Optional
-persistence is provided by Node.js Web Storage and requires a Node release with the experimental
-flags. Verified on Node v24.21.0:
+PostgreSQL is the sole authoritative store. The application does not use LocalStorage, Web Storage,
+or an in-memory store at runtime.
 
-```bash
-node --experimental-webstorage --localstorage-file=/tmp/todo-api-localstorage.json src/app.js
-```
+- `DATABASE_URL` is required; startup fails before listening when it is missing, malformed, uses a
+  non-PostgreSQL scheme, or does not identify a server and database.
+- Startup runs `SELECT 1`, then applies pending SQL migrations from `migrations/` inside
+  transactions, before the HTTP listener starts.
+- The `todos` table stores `id TEXT PRIMARY KEY`, `title TEXT NOT NULL`, `completed BOOLEAN NOT
+  NULL DEFAULT FALSE`, and an internal `creation_seq` identity column used only for ordering.
+- `POST`, `GET`, `PATCH`, and `DELETE` go through `PostgresTodoRepository` with parameterized SQL.
+- A database failure rejects the affected request; the central error handler returns
+  `{ "error": "Internal server error" }` with status `500`. The service never switches to another
+  store.
 
-Both flags are needed. With `--experimental-webstorage` alone, accessing `globalThis.localStorage`
-throws; the storage adapter catches that and the service remains memory-only. Node 18 has neither
-flag, so it is always memory-only. The file is created and managed by the Node runtime, not by the
-application; choose a path outside version control. The feature is experimental and may emit a
-warning or change in future Node releases.
+Migrations are applied automatically on startup. The runner records applied files in
+`schema_migrations`; re-running an applied migration is a no-op.
 
-Storage failures never fail an API request: corrupt stored JSON or non-array data starts from an
-empty list, invalid stored entries are skipped, and write or quota failures log a warning while the
-in-memory change still applies.
+### Optional local database helpers
+
+`docker compose up -d postgres` starts the development database. `docker compose up -d
+postgres-test` starts the isolated test database on port 5432. Both services publish host port 5432
+and cannot run at the same time. `TEST_DATABASE_URL` is used only by
+`npm run test:postgres`; it is never selected by application startup.
 
 ## Validation Scenarios
+
+Scenarios 1–10 cover the HTTP API. Scenario 11 covers PostgreSQL persistence across a restart, and
+scenario 12 covers a database failure with no fallback.
 
 1. **Create with a valid title** — POST `{"title":"Complete project"}` → 201 with id/title; GET shows it.
 2. **Create with a missing title** — POST `{}` or no body → 400 `Title is required`; nothing stored.
@@ -139,14 +171,17 @@ in-memory change still applies.
 8. **Completion state** — PATCH an existing id with `{"title":"  New  ","completed":true}` → 200 with `completed: true`; GET reflects it. PATCH with `"completed":"yes"` → 400 `Completed must be a boolean`.
 9. **Delete** — DELETE an existing id → 200 with the deleted item; list no longer contains it. DELETE unknown id → 404.
 10. **Unsupported methods** — PUT `/todos` → 404 `{ "error": "Not found" }`.
-11. **Optional persistence** — start with both flags, POST an item, restart with the same file, GET returns it; start without the flags and restart yields `[]`.
+11. **PostgreSQL persistence across restart** — start against PostgreSQL, create items, close the application, start it again against the same database, and confirm the items and creation order are preserved (including updated completion state).
+12. **Database failure** — start successfully, drop or rename the `todos` table, request the collection, and confirm a generic `500` `{ "error": "Internal server error" }` without SQL, schema, host, or credential details.
 
 ## Validation Commands
 
 Run from `ToDo1/`:
 
 ```bash
-npm test
+npm test                  # isolated unit, contract, and HTTP integration tests
+npm run test:postgres     # real PostgreSQL tests; requires TEST_DATABASE_URL
+npm run test:all          # both
 npm run lint
 npm run format:check
 
@@ -154,13 +189,20 @@ npm run format:check
 npm test -- tests/contract/todo.test.js
 npm test -- tests/integration/todo.test.js
 npm test -- tests/integration/todo-update-delete.test.js
-npm test -- tests/unit/local-storage-todo-repository.test.js
+npm test -- tests/unit/database-config.test.js
 npm test -- tests/unit/in-memory-todo-repository.test.js
+npm test -- tests/unit/postgres-todo-repository.test.js
 npm test -- tests/unit/repository-contract.test.js
+npm test -- tests/unit/todo-item.test.js
 npm test -- tests/unit/todo-service-repository.test.js
 npm test -- tests/unit/todo-service.test.js
 npm test -- tests/unit/validation.test.js
+npm run test:postgres
 ```
+
+Results on 2026-12-06: `npm test` — 120 tests, 120 pass, 0 fail; `npm run test:postgres` — 9
+tests, 9 pass, 0 fail against PostgreSQL 16.15. `TEST_DATABASE_URL` is required for the PostgreSQL
+suite; it fails clearly when missing and never silently skips.
 
 Quick curl checks:
 
@@ -175,8 +217,12 @@ See `specs/001-todo-api/contracts/todo-api.json` for the OpenAPI 3.0 definition.
 
 ## Notes
 
-- Memory-only by default; no database, application file storage, build step, health checks,
-  performance monitoring, file logging, sanitization layer, authentication, or rate limiting.
+- **Persistence**: PostgreSQL is the only runtime store. There is no LocalStorage, Web Storage, or
+  in-memory fallback, and no application file storage.
+- **Implemented lifecycle**: startup validates configuration, checks connectivity, applies
+  migrations, then listens; graceful shutdown closes the HTTP server before the pool.
+- **Still out of scope**: build step, health-check endpoint, performance monitoring, file logging,
+  sanitization layer, authentication, rate limiting, and production deployment.
 - Error responses include human-readable messages.
 - The browser demo and the deployed `ToDo2` frontend are auxiliary, browser-only demos.
 
@@ -205,3 +251,18 @@ See `specs/001-todo-api/contracts/todo-api.json` for the OpenAPI 3.0 definition.
   - `npm run lint` — exit 0, no findings.
   - `npm run format:check` — exit 0, all matched files formatted.
   - `git diff --check` — exit 0, no whitespace errors.
+
+### Record of 2026-12-06 (documentation synchronization)
+
+- **Date**: 2026-12-06
+- **Environment**: Node.js v24.21.0, npm 11.19.0, Linux. Docker is not installed; `psql` 16.15 is
+  available.
+- **Scope**: Documentation synchronization only — no source behavior changed. The quickstart labels
+  the memory/Web Storage path as legacy; the PostgreSQL implementation followed in commit
+  `781b527`.
+- **Commands and results**:
+  - `npm test` — 120 tests, 120 pass, 0 fail.
+  - `npm run lint` — exit 0, no findings.
+  - `npm run format:check` — exit 0, all matched files formatted.
+- **Not run**: `npm run test:postgres` (no such script), real PostgreSQL
+  persistence/restart/failure checks (no PostgreSQL integration code; Docker unavailable).

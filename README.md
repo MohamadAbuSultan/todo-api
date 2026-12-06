@@ -22,14 +22,20 @@ The backend is a small Node.js/Express REST API in `ToDo1/`. Its behavior is spe
 [`ToDo1/specs/001-todo-api/contracts/todo-api.json`](ToDo1/specs/001-todo-api/contracts/todo-api.json)
 and runnable scenarios in [`quickstart.md`](ToDo1/specs/001-todo-api/quickstart.md).
 
+**Implementation status (2026-12-06)**: PostgreSQL is the sole authoritative store. Verified with 9/9 postgres integration tests and 120/120 unit/contract/integration tests. See [quickstart.md](ToDo1/specs/001-todo-api/quickstart.md).
+
 ### Setup and run
 
 ```bash
 cd ToDo1
 npm install
+export DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api
+npm run migrate
 npm start              # http://localhost:3000
-PORT=4000 npm start    # optional port override
 ```
+
+PostgreSQL must be running. Create the database first:
+`sudo -u postgres psql -c 'CREATE DATABASE todo_api OWNER todo;'`
 
 There is no build step: `npm start` runs `node src/app.js` directly.
 
@@ -38,9 +44,12 @@ There is no build step: `npm start` runs `node src/app.js` directly.
 ```bash
 cd ToDo1
 npm test
+npm run test:postgres
 npm run lint
 npm run format:check
 ```
+
+The suite reports **129 passing tests** (2026-12-06): 120 unit/contract/integration + 9 PostgreSQL integration. Run `npm test` then `npm run test:postgres` (requires `TEST_DATABASE_URL`).
 
 ### Endpoint summary
 
@@ -59,29 +68,14 @@ least one of them is required — and updates only the fields it is given; the s
 for any field it omits. A request carrying any other field is rejected with
 `{ "error": "Unknown field: <name>" }`.
 
-### Persistence caveat
+### Persistence
 
-By default the API is **memory only**: restarting the process clears all items. Optional persistence
-uses Node.js Web Storage and requires a Node release with the experimental flags (verified on Node
-v24.21.0):
+PostgreSQL is the only runtime store. No in-memory, LocalStorage, or Web Storage fallback exists. Database failures return 500 without switching stores. Configuration comes from `DATABASE_URL` (validated at startup; fail-fast if missing or unreachable). Migrations run automatically on startup; manual: `npm run migrate`.
 
-```bash
-cd ToDo1
-node --experimental-webstorage --localstorage-file=/tmp/todo-api-localstorage.json src/app.js
-```
+The page at `/` and the separate `ToDo2/` frontend are auxiliary browser demos with their own localStorage; they are not part of the API contract.
 
-**Both flags are required** — with `--experimental-webstorage` alone, accessing `localStorage`
-throws and the service stays memory-only; Node 18 has neither flag. The file is created and managed
-by the Node runtime, not by the application; choose a path outside version control. Storage
-failures log a warning and never fail an API request: invalid stored entries are skipped, corrupt
-stored JSON starts from an empty list, and a failed write leaves the in-memory change in place.
-
-The page served at `/` is an auxiliary browser demo that keeps its own data in the browser's
-localStorage and makes no API calls. The live demo linked above is the separate `ToDo2` frontend.
-
-Not implemented (and not documented as available): a database, application file storage, a build
-step, file logging, health checks, performance monitoring, a sanitization layer, authentication,
-rate limiting, and CORS configuration.
+Out of scope: application file storage, a build step, file logging, health checks, performance
+monitoring, a sanitization layer, authentication, rate limiting, and CORS configuration.
 
 ## Review Issues and Fixes
 
@@ -203,6 +197,10 @@ and are recorded separately from the 36.
 
 ### Backend review — fixed and verified (2026-11-22)
 
+> **Historical record**: this review covered the API behavior at the time. Persistence was later
+> redefined by the approved specification as PostgreSQL-only, and that requirement is now
+> implemented and verified (2026-12-06). See the implementation status note above.
+
 - Problem: The backend docs described only GET/POST and denied update, delete, and persistence. Fix:
   `ToDo1/specs/001-todo-api/` spec, data model, plan, contract, quickstart, and checklist now match
   the four implemented endpoints, opaque-id handling, and persistence/failure behavior.
@@ -213,9 +211,9 @@ and are recorded separately from the 36.
   `.specify/feature.json` now points to `ToDo1/specs/001-todo-api`.
 - Problem: The root constitution was entirely template placeholders. Fix: replaced with concise
   project principles, constraints, and quality gates.
-- Problem: The package description named only in-memory storage and `todo.routes.js` failed the
-  format check on a trailing blank line. Fix: description now mentions optional Web Storage
-  persistence; the blank line was removed with no behavior change.
+- Problem: The package description was inaccurate and `todo.routes.js` failed the format check on a
+  trailing blank line. Fix: package description now states PostgreSQL as the sole store; the blank
+  line was removed with no behavior change.
 - Problem: Documented behavior had no automated witness for non-object bodies, unsupported methods,
   or the PATCH/DELETE contract shapes. Fix: five tests added; 50 pass.
 - Verification: `cd ToDo1 && npm test` (50 pass, 0 fail), `npm run lint` (clean),

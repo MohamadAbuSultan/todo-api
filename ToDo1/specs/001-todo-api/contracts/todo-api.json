@@ -2,8 +2,8 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Minimal To-Do API",
-    "description": "A minimal Node.js and Express web service for managing to-do items. Items are held in process memory by default; optional Node.js Web Storage persistence requires experimental runtime flags (see quickstart.md). Methods without a defined route return 404, not 405.",
-    "version": "1.0.0",
+    "description": "A minimal Node.js and Express web service for managing to-do items. PostgreSQL is the authoritative persistent store; startup requires DATABASE_URL and fails closed when configuration, connectivity, or migrations fail. This document defines the HTTP contract. Methods without a defined route return 404, not 405.",
+    "version": "1.1.0",
     "contact": {
       "name": "API Support"
     }
@@ -45,6 +45,9 @@
                 ]
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       },
@@ -115,6 +118,9 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -216,6 +222,9 @@
                 "example": { "error": "Todo not found" }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       },
@@ -249,12 +258,26 @@
                 "example": { "error": "Todo not found" }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
     }
   },
   "components": {
+    "responses": {
+      "InternalServerError": {
+        "description": "Internal server error - a database or unexpected failure",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Internal server error" }
+          }
+        }
+      }
+    },
     "schemas": {
       "TodoItem": {
         "type": "object",
