@@ -1,0 +1,6 @@
+CREATE TABLE todos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL CHECK (btrim(title) <> ''),
+  completed BOOLEAN NOT NULL DEFAULT FALSE,
+  creation_seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE
+);

@@ -3,10 +3,13 @@
 **Input**: Design documents from `ToDo1/specs/001-todo-api/`
 
 **Prerequisites**: `spec.md`, `plan.md`, `data-model.md`, `contracts/todo-api.json`,
-`quickstart.md`, `checklists/requirements.md` (all present; no `research.md` exists or is required).
+`quickstart.md`, `checklists/requirements.md`, and `.specify/memory/constitution.md` v2.0.0 (all
+present; no `research.md` exists or is required).
 
-**Status**: Implemented and verified (2026-11-22). Every task below is checked because its work was
-completed and confirmed by the verification commands recorded at the end of this file.
+**Status**: Partially implemented. Phases 2–10 are complete for the current API behavior. The
+approved PostgreSQL persistence migration (Phase 11) is **not implemented**; its tasks remain
+unchecked. The legacy Web Storage work in Phase 7 is recorded for history only and is scheduled for
+removal by the migration.
 
 **Path convention**: Paths are relative to the repository root (`/mnt/Back-End/NodeJs/ToDo1`).
 Commands run from `ToDo1/`, which is the backend project root. `ToDo2/` is a separate frontend and
@@ -31,9 +34,9 @@ is not in scope for these tasks.
   state) from `specs/001-todo-api` to `ToDo1/specs/001-todo-api`. Verified:
   `.specify/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks` resolves the
   backend feature directory.
-- [x] **T004**: Replace template placeholders in `.specify/memory/constitution.md` with five
-  project principles, technical constraints, quality gates, and a version line. Verified: no
-  `[PLACEHOLDER]` tokens remain.
+- [x] **T004**: Replace template placeholders in `.specify/memory/constitution.md` with project
+  principles, technical constraints, quality gates, and a version line (now v2.0.0 with six
+  principles). Verified: no `[PLACEHOLDER]` tokens remain.
 
 ---
 
@@ -46,10 +49,11 @@ is not in scope for these tasks.
   `ToDo1/src/models/todo-item.js` (`ToDo1/tests/unit/validation.test.js`).
 - [x] **T007**: Define the immutable `TodoItem` model in `ToDo1/src/models/todo-item.js`.
 - [x] **T008**: Implement the optional Web Storage adapter in `ToDo1/src/storage/local-storage.js`
-  with guarded reads and non-fatal write failures (`ToDo1/tests/unit/local-storage-todo-repository.test.js`).
-- [x] **T009**: Implement create/list/update/delete plus load/persist in
-  `ToDo1/src/services/todo.service.js` (`ToDo1/tests/unit/todo-service.test.js`,
-  `ToDo1/tests/unit/todo-service-repository.test.js`).
+  with guarded reads and non-fatal write failures (`ToDo1/tests/unit/local-storage.test.js`).
+  (Legacy; scheduled for removal by Phase 11.)
+- [x] **T009**: Implement create/list/update/delete in `ToDo1/src/services/todo.service.js` with
+  repository delegation; load/persist live in the storage-backed repository
+  (`ToDo1/tests/unit/todo-service.test.js`, `ToDo1/tests/unit/todo-service-repository.test.js`).
 - [x] **T010**: Implement the HTTP routes in `ToDo1/src/api/todo.routes.js` and remove its trailing
   blank line so `format:check` passes; no behavior changed.
 
@@ -92,11 +96,15 @@ is not in scope for these tasks.
 
 ---
 
-## Phase 7: Optional persistence and failure behavior
+## Phase 7: Legacy optional persistence (superseded; to be removed)
+
+> **Superseded**: These tasks describe the Web Storage implementation that the approved
+> PostgreSQL-only requirement prohibits. They are checked because the code exists and its tests
+> passed; they are **not** evidence of spec compliance. The migration removes this code in Phase 11.
 
 - [x] **T021**: Unit tests for `LocalStorageStore` (load, save, clear, missing store, quota and
-  serialization failures) in `ToDo1/tests/unit/local-storage-todo-repository.test.js`.
-- [x] **T022**: Unit tests for service load/persist, invalid stored entries, custom key, and
+  serialization failures) in `ToDo1/tests/unit/local-storage.test.js`.
+- [x] **T022**: Unit tests for repository load/persist, invalid stored entries, custom key, and
   non-fatal write failure in `ToDo1/tests/unit/local-storage-todo-repository.test.js`.
 - [x] **T023**: Manual two-process verification of `node --experimental-webstorage
   --localstorage-file=<path> src/app.js` persistence across a restart; result recorded in
@@ -114,8 +122,9 @@ is not in scope for these tasks.
 
 ## Phase 9: Documentation alignment
 
-- [x] **T025**: Align `ToDo1/specs/001-todo-api/spec.md` with all four endpoints, optional
-  persistence, opaque ids, storage failures, and unsupported-method 404s.
+- [x] **T025**: Align `ToDo1/specs/001-todo-api/spec.md` with all four endpoints, opaque ids, and
+  unsupported-method 404s. (The persistence wording was later superseded by the approved
+  PostgreSQL-only requirement.)
 - [x] **T026**: Correct `ToDo1/specs/001-todo-api/data-model.md` (id validation, O(n) lookup,
   persistence/failure semantics, demo-only `completed` flag).
 - [x] **T027**: Extend `ToDo1/specs/001-todo-api/contracts/todo-api.json` with PATCH and DELETE,
@@ -127,29 +136,67 @@ is not in scope for these tasks.
   handling and unsupported-method 404 coverage (integration test count increased by two).
 - [x] **T030**: Rewrite `ToDo1/specs/001-todo-api/plan.md` with real paths and dependencies, the
   constitution check, persistence behavior, and an explicit non-goals list.
-- [x] **T031**: Rewrite `ToDo1/specs/001-todo-api/quickstart.md` with all four endpoints, the exact
-  persistence flags, scenarios, validation commands, and a Verification Record.
+- [x] **T031**: Rewrite `ToDo1/specs/001-todo-api/quickstart.md` with all four endpoints, the legacy
+  Web Storage flags, scenarios, validation commands, and a Verification Record. (Updated on
+  2026-12-06 to separate legacy behavior from the approved PostgreSQL target.)
 - [x] **T032**: Update `ToDo1/specs/001-todo-api/checklists/requirements.md` with an implementation
   alignment section and corrected notes.
 - [x] **T033**: Update `README.md` with backend setup, tests, endpoint summary, persistence caveat,
   the frontend-only live-demo clarification, and the completed backend review record.
-- [x] **T034**: Correct the description in `ToDo1/package.json` to mention optional Web Storage
-  persistence (package metadata only; no engines or dependency change).
+- [x] **T034**: Correct the description in `ToDo1/package.json` (package metadata only; no engines
+  or dependency change). Updated on 2026-12-06 to label PostgreSQL as approved but not implemented
+  and the current runtime as memory-only with optional Web Storage.
 - [x] **T035**: Rebuild this task ledger with real IDs, verified statuses, and file traceability.
-  Verified: task IDs are concrete and sequential; no placeholder-style IDs or active references to
-  nonexistent files remain in `tasks.md`.
+  Verified: task IDs are concrete and sequential; no placeholder-style IDs remain. Files named as
+  planned in Phase 11 are explicitly marked as not yet existing.
 
 ---
 
 ## Phase 10: Final verification
 
 - [x] **T036**: Run `cd ToDo1 && npm test` — 50 tests, 50 pass, 0 fail (2026-11-22 run; see the
-  2026-11-28 record below for the current count).
+  2026-12-06 record below for the current count, 120).
 - [x] **T037**: Run `cd ToDo1 && npm run lint` — exit 0, no findings.
 - [x] **T038**: Run `cd ToDo1 && npm run format:check` — exit 0, all matched files formatted.
 - [x] **T039**: Run `git diff --check` — exit 0, no whitespace errors.
 - [x] **T040**: Confirm the Spec Kit prerequisite check resolves `ToDo1/specs/001-todo-api` and
   lists the available docs (data model, contracts, quickstart).
+
+## Phase 11: PostgreSQL persistence migration (approved, NOT implemented)
+
+> **Status**: Every task in this phase is unchecked. `spec.md` (FR-005, FR-014, SC-007) and
+> Constitution v2.0.0 require PostgreSQL as the sole authoritative store. [`plan.md`](plan.md)
+> defines the migration. Do not mark any task complete until real PostgreSQL tests pass. Docker is
+> not installed in the current environment, so the database phases cannot be verified here yet.
+
+- [ ] **T041**: Add `ToDo1/docker-compose.yml` with separate development and test PostgreSQL 16
+  services (ports 5432/5433) and health checks.
+- [ ] **T042**: Add `ToDo1/.env.example` documenting `DATABASE_URL`, `TEST_DATABASE_URL`, pool
+  settings, and `PORT`.
+- [ ] **T043**: Implement `ToDo1/src/config/database.js` (replace the empty stub) with validated
+  configuration and `pg.Pool` creation.
+- [ ] **T044**: Add `ToDo1/migrations/001_create_todos.sql` and `ToDo1/src/config/migrate.js`
+  (transactional, ordered, repeatable runner).
+- [ ] **T045**: Implement `ToDo1/src/repositories/postgres-todo-repository.js` with parameterized
+  CRUD and `creation_seq` ordering; remove the non-fatal-write exception from
+  `ToDo1/src/repositories/todo.repository.js`.
+- [ ] **T046**: Refactor `ToDo1/src/app.js` into `createApp({ todoService, logger })` plus
+  `startServer()` with configuration/connectivity/migration checks, fail-closed startup, and
+  graceful `close()`.
+- [ ] **T047**: Remove `ToDo1/src/repositories/local-storage-todo-repository.js` and
+  `ToDo1/src/storage/local-storage.js`, and their unit tests, from the backend runtime.
+- [ ] **T048**: Update `ToDo1/tests/helpers/server.js` to inject `InMemoryTodoRepository`
+  explicitly.
+- [ ] **T049**: Add `ToDo1/tests/postgres/helpers.js` and
+  `ToDo1/tests/postgres/todo-postgres.test.js` covering CRUD, restart persistence, startup
+  failures, query failure `500` without fallback, and shutdown.
+- [ ] **T050**: Add `test:postgres` and `test:all` scripts to `ToDo1/package.json`; keep `npm test`
+  isolated from PostgreSQL.
+- [ ] **T051**: Re-synchronize `quickstart.md`, `data-model.md`, `contracts/todo-api.json`,
+  `checklists/requirements.md`, `README.md`, and `package.json` with the implemented PostgreSQL
+  behavior, and record real test counts and dates.
+- [ ] **T052**: Run `npm test`, `npm run test:postgres`, `npm run lint`, `npm run format:check`, and
+  `git diff --check`; mark T041–T051 complete only after they pass.
 
 ## Dependency notes
 
@@ -158,6 +205,8 @@ is not in scope for these tasks.
 - Documentation tasks follow their corresponding implementation tasks; a documentation task is
   marked complete only after the matching file and tests were verified.
 - The final verification phase follows all implementation and documentation tasks.
+- Phase 11 depends on Phases 1–2 (tooling and repository boundary). The spec's persistence
+  requirements are not complete until T041–T052 pass against real PostgreSQL.
 
 ## Verification record
 
@@ -180,9 +229,23 @@ is not in scope for these tasks.
 | Whitespace | `git diff --check` | exit 0 |
 | Contract JSON | `node -e "require('./specs/001-todo-api/contracts/todo-api.json')"` | parses successfully |
 
+### Verification record — 2026-12-06 (documentation synchronization)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Tests | `cd ToDo1 && npm test` | 120 tests, 120 pass, 0 fail |
+| Lint | `cd ToDo1 && npm run lint` | exit 0, no output |
+| Format | `cd ToDo1 && npm run format:check` | exit 0, all matched files formatted |
+| PostgreSQL | `cd ToDo1 && npm run test:postgres` | not available — no script and no PostgreSQL integration |
+| Whitespace | `git diff --check` | exit 0 |
+| Contract JSON | `node -e "require('./specs/001-todo-api/contracts/todo-api.json')"` | parses successfully |
+
 ## Notes
 
-- No unchecked tasks remain.
+- Phase 11 tasks are unchecked: PostgreSQL persistence is approved but not implemented, and this
+  environment has no Docker or PostgreSQL integration tests.
+- The 2026-12-06 pass changes documentation only; no source behavior changed. It labels the
+  memory/Web Storage path as legacy and records the approved PostgreSQL target accurately.
 - The 2026-11-22 ledger records a documentation-only change: the only source edit was a
   whitespace-only fix in `ToDo1/src/api/todo.routes.js`.
 - No product features were added in that pass; the five added tests only observe existing behavior.

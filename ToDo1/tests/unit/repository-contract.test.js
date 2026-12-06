@@ -3,20 +3,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { InMemoryTodoRepository } = require('../../src/repositories/in-memory-todo-repository');
-const {
-  LocalStorageTodoRepository,
-} = require('../../src/repositories/local-storage-todo-repository');
+const { PostgresTodoRepository } = require('../../src/repositories/postgres-todo-repository');
 const { REQUIRED_METHODS, isTodoRepository } = require('../../src/repositories/todo.repository');
 
 /**
- * Build a storage-backed repository without touching real storage.
- * @returns {LocalStorageTodoRepository}
+ * Build a PostgreSQL repository with a query double.
+ * @returns {PostgresTodoRepository}
  */
-function createStorageRepository() {
-  return new LocalStorageTodoRepository({
-    store: { load: () => [], save: () => true },
-    logger: { warn() {} },
-  });
+function createPostgresRepository() {
+  return new PostgresTodoRepository({ pool: { query: async () => ({ rows: [] }) } });
 }
 
 test('the contract requires create, findAll, findById, update, and remove', () => {
@@ -26,7 +21,7 @@ test('the contract requires create, findAll, findById, update, and remove', () =
 
 test('every repository implementation satisfies the contract', () => {
   assert.equal(isTodoRepository(new InMemoryTodoRepository()), true);
-  assert.equal(isTodoRepository(createStorageRepository()), true);
+  assert.equal(isTodoRepository(createPostgresRepository()), true);
 });
 
 test('a repository without findById does not satisfy the contract', () => {

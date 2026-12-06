@@ -22,6 +22,12 @@ The backend is a small Node.js/Express REST API in `ToDo1/`. Its behavior is spe
 [`ToDo1/specs/001-todo-api/contracts/todo-api.json`](ToDo1/specs/001-todo-api/contracts/todo-api.json)
 and runnable scenarios in [`quickstart.md`](ToDo1/specs/001-todo-api/quickstart.md).
 
+> **Implementation status (2026-12-06)**: the approved specification requires PostgreSQL as the
+> authoritative store (FR-005, FR-014, SC-007). The current backend does **not** implement it: it
+> defaults to an in-memory repository with optional Node.js Web Storage. The migration is planned
+> in [`plan.md`](ToDo1/specs/001-todo-api/plan.md) and is **not implemented**. The runnable
+> instructions below describe the current legacy behavior.
+
 ### Setup and run
 
 ```bash
@@ -42,6 +48,9 @@ npm run lint
 npm run format:check
 ```
 
+The current isolated suite reports **120 passing tests** (2026-12-06). There is no PostgreSQL test
+suite or `test:postgres` script yet.
+
 ### Endpoint summary
 
 | Method | Path | Success | Error cases |
@@ -59,7 +68,11 @@ least one of them is required — and updates only the fields it is given; the s
 for any field it omits. A request carrying any other field is rejected with
 `{ "error": "Unknown field: <name>" }`.
 
-### Persistence caveat
+### Current persistence (legacy — not spec-compliant)
+
+> **Not the approved target**: this section documents the current legacy behavior. The
+> specification requires PostgreSQL; the Web Storage path below does not satisfy it and will be
+> removed by the migration.
 
 By default the API is **memory only**: restarting the process clears all items. Optional persistence
 uses Node.js Web Storage and requires a Node release with the experimental flags (verified on Node
@@ -79,9 +92,13 @@ stored JSON starts from an empty list, and a failed write leaves the in-memory c
 The page served at `/` is an auxiliary browser demo that keeps its own data in the browser's
 localStorage and makes no API calls. The live demo linked above is the separate `ToDo2` frontend.
 
-Not implemented (and not documented as available): a database, application file storage, a build
-step, file logging, health checks, performance monitoring, a sanitization layer, authentication,
-rate limiting, and CORS configuration.
+**Approved target (not implemented)**: PostgreSQL as the sole authoritative store, with
+`DATABASE_URL` validation, connectivity checks and migrations before listening, and `500` responses
+on database failure with no fallback. See
+[`plan.md`](ToDo1/specs/001-todo-api/plan.md).
+
+Also not implemented: application file storage, a build step, file logging, health checks,
+performance monitoring, a sanitization layer, authentication, rate limiting, and CORS configuration.
 
 ## Review Issues and Fixes
 
@@ -203,6 +220,10 @@ and are recorded separately from the 36.
 
 ### Backend review — fixed and verified (2026-11-22)
 
+> **Historical record**: this review covered the API behavior at the time. Persistence was later
+> redefined by the approved specification as PostgreSQL-only; that requirement is not implemented
+> yet. See the implementation status note above.
+
 - Problem: The backend docs described only GET/POST and denied update, delete, and persistence. Fix:
   `ToDo1/specs/001-todo-api/` spec, data model, plan, contract, quickstart, and checklist now match
   the four implemented endpoints, opaque-id handling, and persistence/failure behavior.
@@ -215,7 +236,8 @@ and are recorded separately from the 36.
   project principles, constraints, and quality gates.
 - Problem: The package description named only in-memory storage and `todo.routes.js` failed the
   format check on a trailing blank line. Fix: description now mentions optional Web Storage
-  persistence; the blank line was removed with no behavior change.
+  persistence; the blank line was removed with no behavior change. (Later updated on 2026-12-06 to
+  label PostgreSQL as the approved-but-unimplemented target.)
 - Problem: Documented behavior had no automated witness for non-object bodies, unsupported methods,
   or the PATCH/DELETE contract shapes. Fix: five tests added; 50 pass.
 - Verification: `cd ToDo1 && npm test` (50 pass, 0 fail), `npm run lint` (clean),

@@ -3,26 +3,30 @@
 const express = require('express');
 const path = require('node:path');
 const { createTodoRouter } = require('./api/todo.routes');
-const { LocalStorageTodoRepository } = require('./repositories/local-storage-todo-repository');
+const {
+  loadDatabaseConfig,
+  loadPort,
+  createPool,
+  verifyDatabaseConnection,
+} = require('./config/database');
+const { runMigrations } = require('./config/migrate');
+const { PostgresTodoRepository } = require('./repositories/postgres-todo-repository');
 const { TodoService } = require('./services/todo.service');
 
 /**
- * Build the service used when the caller does not inject one.
- * The Web Storage repository keeps the items in memory and writes them
- * through to storage when the runtime provides and is configured for it, so
- * a plain start stays memory-only and a configured start restores the items.
- * @returns {TodoService}
- */
-function createDefaultTodoService() {
-  return new TodoService({ repository: new LocalStorageTodoRepository() });
-}
-
-/**
  * Create a configured Express application.
- * @param {{ todoService?: TodoService, logger?: Console }} [options]
+ *
+ * This function is pure application construction: it does not read database
+ * configuration, create a pool, or start an HTTP listener. Tests inject their
+ * own TodoService backed by an in-memory repository.
+ * @param {{ todoService: TodoService, logger?: Console }} options
  * @returns {{ app: import('express').Express, todoService: TodoService }}
  */
-function createApp({ todoService = createDefaultTodoService(), logger = console } = {}) {
+function createApp({ todoService, logger = console } = {}) {
+  if (!todoService) {
+    throw new Error('createApp requires a TodoService instance');
+  }
+
   const app = express();
 
   app.disable('x-powered-by');
@@ -66,15 +70,122 @@ function createApp({ todoService = createDefaultTodoService(), logger = console 
   return { app, todoService };
 }
 
-const { app } = createApp();
+/**
+ * Compose and start the application against PostgreSQL.
+ *
+ * Startup validates configuration, checks connectivity, applies migrations,
+ * and only then starts listening. Any failure rejects before the listener is
+ * started, and partially created resources are closed. The returned `close()`
+ * is idempotent and shuts down the HTTP server before the pool.
+ * @param {{
+ *   env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
+ *   logger?: Console,
+ *   host?: string,
+ *   migrationsDir?: string
+ * }} [options]
+ * @returns {Promise<{
+ *   app: import('express').Express,
+ *   server: import('node:http').Server,
+ *   pool: import('pg').Pool,
+ *   todoService: TodoService,
+ *   port: number,
+ *   url: string,
+ *   close: () => Promise<void>
+ * }>}
+ */
+async function startServer(options = {}) {
+  const { env = process.env, logger = console, host, migrationsDir } = options;
+  const databaseConfig = loadDatabaseConfig(env);
+  const port = loadPort(env);
+  const pool = createPool(databaseConfig);
+  let server;
 
-if (require.main === module) {
-  const port = Number(process.env.PORT) || 3000;
-
-  app.listen(port, () => {
-    console.log(`Todo API server running on port ${port}`);
-    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  pool.on('error', (error) => {
+    const code = error && error.code ? ` (${error.code})` : '';
+    logger.error(`Unexpected PostgreSQL pool error${code}`);
   });
+
+  try {
+    await verifyDatabaseConnection(pool);
+    await runMigrations(pool, { migrationsDir, logger });
+
+    const repository = new PostgresTodoRepository({ pool });
+    const todoService = new TodoService({ repository });
+    const { app } = createApp({ todoService, logger });
+
+    server = app.listen(port, host);
+
+    await new Promise((resolve, reject) => {
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+
+    const address = server.address();
+    const boundPort = typeof address === 'object' && address ? address.port : port;
+    const url = `http://${host || 'localhost'}:${boundPort}`;
+    let closed = false;
+
+    const close = async () => {
+      if (closed) {
+        return;
+      }
+
+      closed = true;
+      let failure;
+
+      try {
+        await new Promise((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()));
+        });
+      } catch (error) {
+        failure = error;
+      }
+
+      try {
+        await pool.end();
+      } catch (error) {
+        failure = failure || error;
+      }
+
+      if (failure) {
+        throw failure;
+      }
+    };
+
+    return { app, server, pool, todoService, port: boundPort, url, close };
+  } catch (error) {
+    if (server) {
+      await new Promise((resolve) => server.close(() => resolve()));
+    }
+
+    await pool.end().catch(() => {});
+    throw error;
+  }
 }
 
-module.exports = { createApp, app };
+if (require.main === module) {
+  startServer()
+    .then(({ url, close }) => {
+      console.log(`Todo API server running on ${url}`);
+      console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+
+      const shutdown = (signal) => {
+        console.log(`Received ${signal}; shutting down`);
+        close()
+          .then(() => process.exit(0))
+          .catch(() => {
+            console.error('Shutdown failed');
+            process.exitCode = 1;
+          });
+      };
+
+      process.once('SIGINT', () => shutdown('SIGINT'));
+      process.once('SIGTERM', () => shutdown('SIGTERM'));
+    })
+    .catch(() => {
+      console.error('Failed to start Todo API. Check DATABASE_URL and PostgreSQL availability.');
+      process.exitCode = 1;
+    });
+}
+
+module.exports = { createApp, startServer };

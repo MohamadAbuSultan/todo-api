@@ -1,5 +1,9 @@
 # Data Model: Minimal To-Do API
 
+> **Implementation status (2026-12-06)**: PostgreSQL is the authoritative persistent store. Startup
+> validates `DATABASE_URL`, checks connectivity, and applies migrations before listening; database
+> failures return a generic `500` with no fallback. Verified against PostgreSQL 16.15.
+
 ## Entity: To-Do Item
 
 ### Fields
@@ -8,7 +12,8 @@
   - **Description**: Opaque identifier assigned at creation time; immutable for the lifetime of the item.
   - **Generation**: UUID v4 by default (example: `550e8400-e29b-41d4-a716-446655440000`). A custom generator may be supplied programmatically.
   - **Validation**: Not validated as a UUID on input. Path identifiers are matched as arbitrary strings; a stored item must have a non-empty string id, and unknown ids produce a 404 response.
-  - **Constraints**: Cannot be changed by the update operation; uniqueness is enforced by the database, which stores the identifier as its unique (primary) key.
+  - **Constraints**: Cannot be changed by the update operation; uniqueness is enforced by the
+    PostgreSQL primary key. The service does not scan for duplicate ids.
 
 - **title**: `string`
   - **Description**: Text describing the to-do item.
@@ -29,9 +34,14 @@
 
 ### Entity Characteristics
 
-- **Storage**: PostgreSQL is the authoritative persistent data store. The stored collection lives in a repository implementation (`ToDo1/src/repositories/`). The service owns no copy of the collection; every read and write goes through the injected repository, which is backed by PostgreSQL. An in-memory repository exists only to back the automated test suites and is never used as a production fallback.
-- **Failure behavior**: Reads and writes go to PostgreSQL. If the database is unavailable or a query fails, the affected request returns a server-error status and the service does NOT silently switch to in-memory, Web Storage, or any other storage mechanism.
-- **Lifetime**: Persisted in PostgreSQL; data survives application restarts.
+- **Storage**: PostgreSQL is the authoritative persistent data store. The stored collection lives
+  behind the repository implementation (`ToDo1/src/repositories/postgres-todo-repository.js`). The
+  service owns no copy of the collection; every read and write goes through the injected
+  repository. The in-memory repository is test-only and is never used by application startup.
+- **Failure behavior**: reads and writes go to PostgreSQL. If the database is unavailable or a
+  query fails, the affected request returns a generic server-error status and the service does NOT
+  switch to in-memory, Web Storage, or any other storage mechanism.
+- **Lifetime**: persisted in PostgreSQL; data survives application restarts.
 - **Relationships**: No relationships between items; each item is independent.
 - **State management**: Items are stored as-is, including their completion state. The auxiliary browser demo keeps its own separate `completed` flag in the browser's localStorage; that flag is unrelated to this entity.
 
@@ -49,7 +59,8 @@ Based on FR-002, FR-008, FR-011, FR-016, FR-017 and FR-018:
 
 ### Technical Notes
 
-- Identifiers are generated as UUID v4 by default; the database enforces identifier uniqueness, so the service does not scan for duplicate ids.
+- Identifiers are generated as UUID v4 by default. PostgreSQL enforces uniqueness with the primary
+  key, so the service does not scan for duplicate ids.
 
 ## Summary
 

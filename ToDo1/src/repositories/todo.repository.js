@@ -16,13 +16,8 @@
  *   anything else so that a caller cannot write an unknown field.
  * - Report unexpected failures by rejecting with an error. The service lets
  *   those rejections propagate so that unexpected failures surface as server
- *   errors instead of being mistaken for client mistakes.
- *
- * Deliberate exception: an implementation that writes through to an optional
- * store may treat a persistence-write failure as non-fatal, keeping the
- * in-memory change in place and reporting the problem through its logger.
- * That deviation must be documented and tested by the implementation; the
- * storage-backed repository does exactly this.
+ *   errors instead of being mistaken for client mistakes. An implementation
+ *   MUST NOT keep an in-memory change in place when a persistence write fails.
  */
 
 /**

@@ -12,9 +12,10 @@ const MUTABLE_FIELDS = ['title', 'completed'];
 /**
  * In-memory implementation of the todo repository contract.
  *
- * It is the placeholder used until the PostgreSQL repository replaces it, and
- * it backs the unit and HTTP test suites so they stay independent of a
- * database. It keeps records in memory for the lifetime of the process.
+ * It backs the isolated unit and HTTP test suites so they stay independent of
+ * a database. It is never selected by application startup and is not a
+ * production fallback. It keeps records in memory for the lifetime of the
+ * process.
  */
 class InMemoryTodoRepository {
   constructor() {
