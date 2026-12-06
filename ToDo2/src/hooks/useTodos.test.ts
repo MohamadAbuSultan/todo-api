@@ -12,7 +12,7 @@ import { listTodos, createTodo, updateTodo, deleteTodo } from '../api/todos';
 import { ApiError } from '../api/http';
 import { NETWORK_ERROR_MESSAGE, TOASTS } from '../lib/messages';
 import type { Todo } from '../types/todo';
-import type { ToastApi } from './useToast';
+import type { ToastKind } from './useToast';
 
 vi.mock('../api/todos', () => ({
   listTodos: vi.fn(),
@@ -31,11 +31,17 @@ function makeTodos(ids: string[]): Todo[] {
 }
 
 describe('useTodos', () => {
-  let toastApi: ToastApi & { pushToast: ReturnType<typeof vi.fn> };
+  let toastApi: {
+    pushToast: ReturnType<typeof vi.fn<(kind: ToastKind, message: string) => void>>;
+    dismissToast: ReturnType<typeof vi.fn<(id: string) => void>>;
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    toastApi = { pushToast: vi.fn(), dismissToast: vi.fn() };
+    toastApi = {
+      pushToast: vi.fn<(kind: ToastKind, message: string) => void>(),
+      dismissToast: vi.fn<(id: string) => void>(),
+    };
   });
 
   function render() {

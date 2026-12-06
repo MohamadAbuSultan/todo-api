@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ToastContext } from '../../hooks/useToast';
 import type { Toast, ToastKind } from '../../hooks/useToast';
+import { AlertIcon, CheckIcon, CloseIcon } from './icons';
 
 let toastSequence = 0;
 
@@ -111,7 +112,11 @@ function ToastViewport({
             }`}
           >
             <span className="shrink-0" aria-hidden="true">
-              {toast.kind === 'success' ? <CheckIcon /> : <AlertIcon />}
+              {toast.kind === 'success' ? (
+                <CheckIcon className="h-5 w-5 text-emerald-400" />
+              ) : (
+                <AlertIcon className="h-5 w-5 text-rose-400" />
+              )}
             </span>
             <span className="flex-1">{toast.message}</span>
             <button
@@ -129,31 +134,4 @@ function ToastViewport({
   );
 }
 
-/* Inline SVG icons (no icon library, per constitution). */
 
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 text-emerald-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
-function AlertIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 text-rose-400" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 8v4" />
-      <path d="M12 16h.01" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}
