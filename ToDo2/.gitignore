@@ -1,0 +1,9 @@
+# Build output
+dist/
+
+# Dependencies
+node_modules/
+
+# Local environment overrides (keep .env.example tracked)
+.env.local
+.env.*.local
