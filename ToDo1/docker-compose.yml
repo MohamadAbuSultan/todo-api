@@ -21,8 +21,9 @@ services:
       POSTGRES_USER: todo
       POSTGRES_PASSWORD: todo
       POSTGRES_DB: todo_api_test
+    # Shares host port 5432 with the dev service; run one of them at a time.
     ports:
-      - '5433:5432'
+      - '5432:5432'
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:

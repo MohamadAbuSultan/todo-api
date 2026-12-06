@@ -10,15 +10,16 @@
 
 **Last updated**: 2026-12-06
 
-**Status**: Proposed migration plan. PostgreSQL integration is **not implemented**.
+**Status**: Implemented. PostgreSQL is the sole runtime store as of commit `781b527`; the isolated
+suites pass 120/120 and the database suite passes 9/9 against PostgreSQL 16 on port 5432.
 
 **Path convention**: Paths are relative to the repository root (`ToDo1/` is the backend project
 root; `ToDo2/` is a separate frontend). Commands below run from `ToDo1/` unless stated otherwise.
 
 ## Summary
 
-Migrate the backend from the current `LocalStorageTodoRepository` runtime to PostgreSQL as the sole
-authoritative persistent store.
+Migrate the backend from the pre-migration `LocalStorageTodoRepository` runtime to PostgreSQL as the
+sole authoritative persistent store.
 
 The migration will:
 
@@ -32,8 +33,8 @@ The migration will:
 - Add real PostgreSQL integration tests using Docker Compose.
 - Preserve all existing validation rules, response formats, and HTTP status codes.
 
-This document describes **planned behavior**, not implemented behavior. No PostgreSQL persistence,
-startup validation, migration, or database integration test is complete by virtue of this plan.
+This document describes the migration that has since been implemented. Completeness is established
+by the recorded test runs (`npm test`, `npm run test:postgres`), not by this plan.
 
 ## Clarified Decisions and Assumptions
 
@@ -45,8 +46,8 @@ These clarifications are part of the reviewed plan and do not change the approve
 2. **Legacy data import**: Automatic import or migration of legacy browser LocalStorage data into
    PostgreSQL is out of scope. This plan covers the backend storage-engine migration only.
 3. **Configuration defaults are proposals, not immutable architecture**: PostgreSQL 16,
-   `DATABASE_URL`, `TEST_DATABASE_URL`, separate development and test databases, ports `5432` and
-   `5433`, and the proposed pool defaults are documented defaults. They may be adjusted during
+   `DATABASE_URL`, `TEST_DATABASE_URL`, separate development and test databases, a single host port
+   `5432`, and the proposed pool defaults are documented defaults. They may be adjusted during
    implementation review when the engineering reason is recorded, as long as the approved decisions
    and Constitution remain satisfied.
 4. **Test doubles are not production storage**: `InMemoryTodoRepository` and other test doubles may
@@ -72,11 +73,11 @@ The following behavior exists and is covered by the current passing test suite (
   `500` handling.
 - `TodoService` delegates persistence to an injected repository.
 - `InMemoryTodoRepository` supports isolated tests.
-- `LocalStorageTodoRepository` is the current application default and keeps records in memory, with
-  optional Web Storage write-through.
+- `LocalStorageTodoRepository` was the application default before this migration, keeping records
+  in memory with optional Web Storage write-through; the migration removed it.
 - The browser demo in `public/index.html` uses browser localStorage independently of the API.
 
-Current repository state relevant to the migration:
+Pre-migration repository state, as recorded when this plan was written:
 
 - `pg@8.23.1` is present as an uncommitted dependency.
 - `src/config/database.js` exists as an uncommitted, empty file.
@@ -85,13 +86,12 @@ Current repository state relevant to the migration:
 - Docker and `docker compose` are not available in the current execution environment.
 - `psql` 16.15 is installed.
 - `quickstart.md`, `data-model.md`, `tasks.md`, the checklist, the contract description, and README
-  now label the memory/Web Storage path as legacy and record PostgreSQL as approved but not
-  implemented. They must be updated again after the migration to describe verified PostgreSQL
-  behavior.
+  labeled the memory/Web Storage path as legacy and recorded PostgreSQL as the approved target.
+  They now describe the migrated, verified behavior.
 
 ## Technical Context
 
-| Area | Current | Planned |
+| Area | Before | After |
 | --- | --- | --- |
 | Language | Node.js 18+, CommonJS | Unchanged |
 | HTTP | Express 4 | Unchanged |
@@ -116,7 +116,7 @@ Checked against `.specify/memory/constitution.md` **v2.0.0**:
 
 | Principle | Plan compliance |
 | --- | --- |
-| **I. Documentation Accuracy and Status Integrity** | The plan separates existing behavior from planned behavior. No PostgreSQL task is marked complete. Other affected documents are explicitly scheduled for later implementation phases. |
+| **I. Documentation Accuracy and Status Integrity** | The plan separates existing behavior from planned behavior. PostgreSQL tasks are marked complete only after `npm run test:postgres` passed against a real database, and the affected documents were updated in the same change. |
 | **II. Stable Architecture and Minimal Dependencies** | Express, `TodoService`, and Repository are preserved. `pg` is the only additional runtime dependency already present. No ORM, build step, or new application architecture is introduced. |
 | **III. Tested Observable Behavior** | Existing isolated tests remain. Real PostgreSQL tests are required for persistence, startup failure, query failure, no-fallback behavior, and shutdown before completion. |
 | **IV. PostgreSQL-Only Persistence and Fail-Closed Startup** | The application will validate configuration, establish connectivity, and run migrations before listening. LocalStorage/Web Storage will be removed from the backend runtime. InMemory remains test-only. |
@@ -228,8 +228,8 @@ Shutdown:
 
 ### Required lifecycle refactoring
 
-`src/app.js` currently creates a default LocalStorage-backed application at module import time. That
-behavior must be removed.
+`src/app.js` created a default LocalStorage-backed application at module import time before this
+migration. That behavior was removed.
 
 Planned exports:
 
@@ -535,9 +535,10 @@ Proposed default services:
 | Service | Purpose | Host port | Storage |
 | --- | --- | ---: | --- |
 | `postgres` | Development database | `5432` | Named persistent volume |
-| `postgres-test` | Destructive integration-test database | `5433` | Ephemeral/tmpfs storage |
+| `postgres-test` | Destructive integration-test database | `5432` | Ephemeral/tmpfs storage |
 
-Both services use PostgreSQL 16 and local-only credentials as proposed defaults. Container
+Both services publish host port `5432` and run PostgreSQL 16 with local-only credentials, so only
+one of them can be up at a time. Container
 `pg_isready` healthchecks are local tooling, not API health-check endpoints.
 
 **Why two services**: integration tests will truncate/drop/recreate test objects. A separate
@@ -548,7 +549,7 @@ New file: `ToDo1/.env.example`, documenting proposed defaults:
 
 ```text
 DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api
-TEST_DATABASE_URL=postgresql://todo:todo@localhost:5433/todo_api_test
+TEST_DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api_test
 PGPOOL_MAX=10
 PGPOOL_CONNECTION_TIMEOUT_MS=5000
 PGPOOL_IDLE_TIMEOUT_MS=30000
@@ -772,10 +773,10 @@ Additionally verify manually:
 # Missing configuration: must exit nonzero and must not listen
 npm start
 
-# Valid local environment
-docker compose up -d postgres postgres-test
+# Valid local environment (both services publish host port 5432, so run one at a time)
+docker compose up -d postgres-test
 export DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api
-export TEST_DATABASE_URL=postgresql://todo:todo@localhost:5433/todo_api_test
+export TEST_DATABASE_URL=postgresql://todo:todo@localhost:5432/todo_api_test
 npm start
 
 # Valid startup applies migrations before serving

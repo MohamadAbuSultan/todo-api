@@ -6,10 +6,10 @@
 `quickstart.md`, `checklists/requirements.md`, and `.specify/memory/constitution.md` v2.0.0 (all
 present; no `research.md` exists or is required).
 
-**Status**: Partially implemented. Phases 2–10 are complete for the current API behavior. The
-approved PostgreSQL persistence migration (Phase 11) is **not implemented**; its tasks remain
-unchecked. The legacy Web Storage work in Phase 7 is recorded for history only and is scheduled for
-removal by the migration.
+**Status**: Phases 2–11 are complete. The PostgreSQL migration landed in commit `781b527` and is
+verified by `npm test` (120 pass) and `npm run test:postgres` (9 pass) against PostgreSQL 16 on port
+5432. The legacy Web Storage work in Phase 7 is recorded for history only; that code was removed by
+the migration.
 
 **Path convention**: Paths are relative to the repository root (`/mnt/Back-End/NodeJs/ToDo1`).
 Commands run from `ToDo1/`, which is the backend project root. `ToDo2/` is a separate frontend and
@@ -144,8 +144,8 @@ is not in scope for these tasks.
 - [x] **T033**: Update `README.md` with backend setup, tests, endpoint summary, persistence caveat,
   the frontend-only live-demo clarification, and the completed backend review record.
 - [x] **T034**: Correct the description in `ToDo1/package.json` (package metadata only; no engines
-  or dependency change). Updated on 2026-12-06 to label PostgreSQL as approved but not implemented
-  and the current runtime as memory-only with optional Web Storage.
+  or dependency change). The 2026-12-06 note described the runtime of that pass; the description now
+  states that the API is backed by PostgreSQL.
 - [x] **T035**: Rebuild this task ledger with real IDs, verified statuses, and file traceability.
   Verified: task IDs are concrete and sequential; no placeholder-style IDs remain. Files named as
   planned in Phase 11 are explicitly marked as not yet existing.
@@ -162,40 +162,40 @@ is not in scope for these tasks.
 - [x] **T040**: Confirm the Spec Kit prerequisite check resolves `ToDo1/specs/001-todo-api` and
   lists the available docs (data model, contracts, quickstart).
 
-## Phase 11: PostgreSQL persistence migration (approved, NOT implemented)
+## Phase 11: PostgreSQL persistence migration (implemented and verified)
 
-> **Status**: Every task in this phase is unchecked. `spec.md` (FR-005, FR-014, SC-007) and
-> Constitution v2.0.0 require PostgreSQL as the sole authoritative store. [`plan.md`](plan.md)
-> defines the migration. Do not mark any task complete until real PostgreSQL tests pass. Docker is
-> not installed in the current environment, so the database phases cannot be verified here yet.
+> **Status**: Complete. `spec.md` (FR-005, FR-014, SC-007) and Constitution v2.0.0 require
+> PostgreSQL as the sole authoritative store, and [`plan.md`](plan.md) defines the migration. Every
+> task below is checked because T052 passed: `npm test` (120 pass), `npm run test:postgres` (9 pass
+> against PostgreSQL 16 on port 5432), lint, format check, and the whitespace check.
 
-- [ ] **T041**: Add `ToDo1/docker-compose.yml` with separate development and test PostgreSQL 16
-  services (ports 5432/5433) and health checks.
-- [ ] **T042**: Add `ToDo1/.env.example` documenting `DATABASE_URL`, `TEST_DATABASE_URL`, pool
+- [x] **T041**: Add `ToDo1/docker-compose.yml` with separate development and test PostgreSQL 16
+  services on the shared host port 5432 and health checks.
+- [x] **T042**: Add `ToDo1/.env.example` documenting `DATABASE_URL`, `TEST_DATABASE_URL`, pool
   settings, and `PORT`.
-- [ ] **T043**: Implement `ToDo1/src/config/database.js` (replace the empty stub) with validated
+- [x] **T043**: Implement `ToDo1/src/config/database.js` (replace the empty stub) with validated
   configuration and `pg.Pool` creation.
-- [ ] **T044**: Add `ToDo1/migrations/001_create_todos.sql` and `ToDo1/src/config/migrate.js`
+- [x] **T044**: Add `ToDo1/migrations/001_create_todos.sql` and `ToDo1/src/config/migrate.js`
   (transactional, ordered, repeatable runner).
-- [ ] **T045**: Implement `ToDo1/src/repositories/postgres-todo-repository.js` with parameterized
+- [x] **T045**: Implement `ToDo1/src/repositories/postgres-todo-repository.js` with parameterized
   CRUD and `creation_seq` ordering; remove the non-fatal-write exception from
   `ToDo1/src/repositories/todo.repository.js`.
-- [ ] **T046**: Refactor `ToDo1/src/app.js` into `createApp({ todoService, logger })` plus
+- [x] **T046**: Refactor `ToDo1/src/app.js` into `createApp({ todoService, logger })` plus
   `startServer()` with configuration/connectivity/migration checks, fail-closed startup, and
   graceful `close()`.
-- [ ] **T047**: Remove `ToDo1/src/repositories/local-storage-todo-repository.js` and
+- [x] **T047**: Remove `ToDo1/src/repositories/local-storage-todo-repository.js` and
   `ToDo1/src/storage/local-storage.js`, and their unit tests, from the backend runtime.
-- [ ] **T048**: Update `ToDo1/tests/helpers/server.js` to inject `InMemoryTodoRepository`
+- [x] **T048**: Update `ToDo1/tests/helpers/server.js` to inject `InMemoryTodoRepository`
   explicitly.
-- [ ] **T049**: Add `ToDo1/tests/postgres/helpers.js` and
+- [x] **T049**: Add `ToDo1/tests/postgres/helpers.js` and
   `ToDo1/tests/postgres/todo-postgres.test.js` covering CRUD, restart persistence, startup
   failures, query failure `500` without fallback, and shutdown.
-- [ ] **T050**: Add `test:postgres` and `test:all` scripts to `ToDo1/package.json`; keep `npm test`
+- [x] **T050**: Add `test:postgres` and `test:all` scripts to `ToDo1/package.json`; keep `npm test`
   isolated from PostgreSQL.
-- [ ] **T051**: Re-synchronize `quickstart.md`, `data-model.md`, `contracts/todo-api.json`,
+- [x] **T051**: Re-synchronize `quickstart.md`, `data-model.md`, `contracts/todo-api.json`,
   `checklists/requirements.md`, `README.md`, and `package.json` with the implemented PostgreSQL
   behavior, and record real test counts and dates.
-- [ ] **T052**: Run `npm test`, `npm run test:postgres`, `npm run lint`, `npm run format:check`, and
+- [x] **T052**: Run `npm test`, `npm run test:postgres`, `npm run lint`, `npm run format:check`, and
   `git diff --check`; mark T041–T051 complete only after they pass.
 
 ## Dependency notes
@@ -236,14 +236,25 @@ is not in scope for these tasks.
 | Tests | `cd ToDo1 && npm test` | 120 tests, 120 pass, 0 fail |
 | Lint | `cd ToDo1 && npm run lint` | exit 0, no output |
 | Format | `cd ToDo1 && npm run format:check` | exit 0, all matched files formatted |
-| PostgreSQL | `cd ToDo1 && npm run test:postgres` | not available — no script and no PostgreSQL integration |
+| PostgreSQL | `cd ToDo1 && npm run test:postgres` | not run at that time; see the PostgreSQL integration record below |
+| Whitespace | `git diff --check` | exit 0 |
+
+### Verification record — 2026-12-06 (PostgreSQL integration)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Tests | `cd ToDo1 && npm test` | 120 tests, 120 pass, 0 fail |
+| PostgreSQL | `cd ToDo1 && npm run test:postgres` | 9 tests, 9 pass, 0 fail (PostgreSQL 16, port 5432) |
+| Migrations | `cd ToDo1 && npm run migrate` | `Applied migration 001_create_todos.sql`, then `No pending migrations (1 migration(s) already applied)` |
+| Lint | `cd ToDo1 && npm run lint` | exit 0, no output |
+| Format | `cd ToDo1 && npm run format:check` | exit 0, all matched files formatted |
 | Whitespace | `git diff --check` | exit 0 |
 | Contract JSON | `node -e "require('./specs/001-todo-api/contracts/todo-api.json')"` | parses successfully |
 
 ## Notes
 
-- Phase 11 tasks are unchecked: PostgreSQL persistence is approved but not implemented, and this
-  environment has no Docker or PostgreSQL integration tests.
+- Phase 11 tasks are checked because the PostgreSQL suite ran against `todo_api_test` on port
+  5432: 9 tests, 9 pass, 0 fail.
 - The 2026-12-06 pass changes documentation only; no source behavior changed. It labels the
   memory/Web Storage path as legacy and records the approved PostgreSQL target accurately.
 - The 2026-11-22 ledger records a documentation-only change: the only source edit was a

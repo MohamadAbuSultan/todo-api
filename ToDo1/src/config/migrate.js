@@ -2,6 +2,7 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { loadDatabaseConfig, createPool } = require('./database');
 
 const DEFAULT_MIGRATIONS_DIR = path.join(__dirname, '..', '..', 'migrations');
 
@@ -82,4 +83,44 @@ async function runMigrations(pool, options = {}) {
   }
 }
 
-module.exports = { DEFAULT_MIGRATIONS_DIR, listMigrationFiles, runMigrations };
+/**
+ * Apply pending migrations against the database in `DATABASE_URL`.
+ *
+ * Logs each newly applied file, then reports whether anything was pending.
+ * The pool is always closed, and a failure rejects so the CLI can exit nonzero
+ * without printing the connection string.
+ * @param {NodeJS.ProcessEnv | Record<string, string | undefined>} [env]
+ * @returns {Promise<{ files: string[], newlyApplied: string[] }>}
+ */
+async function migrate(env = process.env) {
+  const pool = createPool(loadDatabaseConfig(env));
+  const newlyApplied = [];
+  const logger = {
+    info(message) {
+      newlyApplied.push(message);
+      console.log(message);
+    },
+  };
+
+  try {
+    const { files } = await runMigrations(pool, { logger });
+
+    if (newlyApplied.length === 0) {
+      console.log(`No pending migrations (${files.length} migration(s) already applied)`);
+    }
+
+    return { files, newlyApplied };
+  } finally {
+    await pool.end().catch(() => {});
+  }
+}
+
+module.exports = { DEFAULT_MIGRATIONS_DIR, listMigrationFiles, runMigrations, migrate };
+
+if (require.main === module) {
+  migrate().catch((error) => {
+    console.error(`Migration failed: ${error.message}`);
+    process.exitCode = 1;
+    process.exit(1);
+  });
+}

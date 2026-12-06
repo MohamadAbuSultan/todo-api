@@ -163,7 +163,21 @@ async function startServer(options = {}) {
   }
 }
 
-if (require.main === module) {
+/**
+ * Decide whether this module is the process entry point.
+ *
+ * `require.main === module` is false when the module is evaluated by
+ * `node -e "require('./src/app.js')"` or a REPL, because in those contexts
+ * Node leaves `require.main` undefined. Treating that as an entry point keeps
+ * the real startup path (config validation, connectivity check, migrations)
+ * exercised there instead of silently reporting success.
+ * @returns {boolean}
+ */
+function isEntryPoint() {
+  return require.main === module || require.main === undefined;
+}
+
+if (isEntryPoint()) {
   startServer()
     .then(({ url, close }) => {
       console.log(`Todo API server running on ${url}`);
@@ -185,6 +199,7 @@ if (require.main === module) {
     .catch(() => {
       console.error('Failed to start Todo API. Check DATABASE_URL and PostgreSQL availability.');
       process.exitCode = 1;
+      process.exit(1);
     });
 }
 

@@ -152,7 +152,8 @@ Migrations are applied automatically on startup. The runner records applied file
 ### Optional local database helpers
 
 `docker compose up -d postgres` starts the development database. `docker compose up -d
-postgres-test` starts the isolated test database on port 5433. `TEST_DATABASE_URL` is used only by
+postgres-test` starts the isolated test database on port 5432. Both services publish host port 5432
+and cannot run at the same time. `TEST_DATABASE_URL` is used only by
 `npm run test:postgres`; it is never selected by application startup.
 
 ## Validation Scenarios
@@ -256,9 +257,9 @@ See `specs/001-todo-api/contracts/todo-api.json` for the OpenAPI 3.0 definition.
 - **Date**: 2026-12-06
 - **Environment**: Node.js v24.21.0, npm 11.19.0, Linux. Docker is not installed; `psql` 16.15 is
   available.
-- **Scope**: Documentation synchronization only — no source behavior changed. The quickstart now
-  labels the memory/Web Storage path as legacy and records PostgreSQL as approved but not
-  implemented.
+- **Scope**: Documentation synchronization only — no source behavior changed. The quickstart labels
+  the memory/Web Storage path as legacy; the PostgreSQL implementation followed in commit
+  `781b527`.
 - **Commands and results**:
   - `npm test` — 120 tests, 120 pass, 0 fail.
   - `npm run lint` — exit 0, no findings.
