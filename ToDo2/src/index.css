@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+
+/* Enable class-based dark mode so a light theme can be added later without
+ * restructuring components. The root <html> already carries `class="dark"`. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Arabic-first system font stack; falls back to platform fonts when none of
+   * the Arabic families are installed. */
+  --font-sans:
+    'Segoe UI', 'Tahoma', 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Cairo',
+    system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-violet-500/60 ring-offset-2 ring-offset-zinc-950;
+  }
+}
